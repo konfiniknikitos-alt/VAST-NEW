@@ -6,6 +6,7 @@ on:
     paths:
       - "viewer/assembly.html"
       - "viewer/assembly.js"
+      - "viewer/landmark-fit-candidate.json"
       - "scripts/run-assembly-check.mjs"
       - "assets/models/**"
       - "references/IMG_1563.jpeg"
