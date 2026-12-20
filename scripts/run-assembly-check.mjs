@@ -76,6 +76,14 @@ try {
   }));
   if (candidateState.error) throw new Error("Landmark-fit candidate failed: " + candidateState.error);
 
+  // Measure sampled world-space distances between the real AK mesh surfaces and the deformed hand mesh.
+  const contactSurfaceEvidence = await page.evaluate(() => window.__VAST_MEASURE_CONTACT__?.() || null);
+  if (!contactSurfaceEvidence || contactSurfaceEvidence.handSampleCount < 1 ||
+      !["Object_3", "Object_4"].every(name => contactSurfaceEvidence.akMeshes.some(mesh => mesh.mesh === name && Number.isFinite(mesh.min)))) {
+    throw new Error("Sampled AK-to-hand contact surface diagnostics are incomplete: " + JSON.stringify(contactSurfaceEvidence));
+  }
+  await fs.writeFile(path.join(output, "contact-surface-distance-evidence.json"), JSON.stringify(contactSurfaceEvidence, null, 2) + "\n");
+
   // Capture an untouched rest-pose baseline before any diagnostic bone edits.
   if (Object.keys(candidateState.evidence.bones || {}).length !== 0) {
     throw new Error("Expected an untouched baseline candidate with no edited bone rotations.");
