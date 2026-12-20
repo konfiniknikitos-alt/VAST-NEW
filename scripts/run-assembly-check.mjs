@@ -112,6 +112,24 @@ try {
     throw new Error("Candidate mode did not preserve the original asset root positions.");
   }
 
+  // Exercise the first real two-hand IK pose fit and preserve visual evidence.
+  await page.locator("#auto-fit").click();
+  const ikResult = await page.evaluate(() => ({
+    result: window.__VAST_IK_RESULT__ || null,
+    error: window.__VAST_IK_ERROR__ || null,
+    evidence: window.__VAST_ASSEMBLY__ || null
+  }));
+  if (ikResult.error || !ikResult.result || !ikResult.evidence || Object.keys(ikResult.evidence.bones || {}).length < 6) {
+    throw new Error("Two-hand IK did not produce local bone rotations: " + JSON.stringify(ikResult));
+  }
+  await fs.writeFile(path.join(output, "grip-ik-first-pass.json"), JSON.stringify({ result: ikResult.result, pose: ikResult.evidence }, null, 2) + "\\n");
+  for (const [view, filename] of [["front", "grip-ik-front.png"], ["side", "grip-ik-side.png"], ["first-person", "grip-ik-first-person.png"]]) {
+    await page.locator(`[data-view="${view}"]`).click();
+    await page.locator("#stage canvas").screenshot({ path: path.join(output, filename) });
+  }
+  await page.locator("#download-evidence").click();
+  if (pageErrors.length) throw new Error("Browser errors after IK fit: " + pageErrors.join(" | "));
+
   // Assert that per-bone skin-weight diagnostics identify the hand mesh and all five finger chains.
   const skinMeshes = candidateState.evidence.assets.arms.skinInfluenceEvidence || [];
   const handSkin = skinMeshes.find(mesh => mesh.mesh === "Object_8");
