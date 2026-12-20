@@ -78,9 +78,16 @@ try {
 
   // Measure sampled world-space distances between the real AK mesh surfaces and the deformed hand mesh.
   const contactSurfaceEvidence = await page.evaluate(() => window.__VAST_MEASURE_CONTACT__?.() || null);
-  if (!contactSurfaceEvidence || contactSurfaceEvidence.handSampleCount < 1 ||
-      !["Object_3", "Object_4"].every(name => contactSurfaceEvidence.akMeshes.some(mesh => mesh.mesh === name && Number.isFinite(mesh.min)))) {
-    throw new Error("Sampled AK-to-hand contact surface diagnostics are incomplete: " + JSON.stringify(contactSurfaceEvidence));
+  if (!contactSurfaceEvidence ||
+      !["R", "L"].every(side => contactSurfaceEvidence.handSampleCounts?.[side] > 0) ||
+      !["Object_3", "Object_4"].every(name => {
+        const mesh = contactSurfaceEvidence.akMeshes.find(item => item.mesh === name);
+        return !!mesh && ["R", "L"].every(side =>
+          mesh.byHandSide?.[side]?.sampleCount === mesh.akSampleCount &&
+          Number.isFinite(mesh.byHandSide?.[side]?.min)
+        );
+      })) {
+    throw new Error("Per-side sampled AK-to-hand contact diagnostics are incomplete: " + JSON.stringify(contactSurfaceEvidence));
   }
   await fs.writeFile(path.join(output, "contact-surface-distance-evidence.json"), JSON.stringify(contactSurfaceEvidence, null, 2) + "\n");
 
