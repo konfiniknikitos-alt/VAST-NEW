@@ -108,6 +108,10 @@ function sync() {
       const value = key === "scale" ? pose.scale : pose[key][axis];
       if (document.activeElement !== input) input.value = String(value);
     }
+    if (boundsHelpers[name]) {
+      boundsHelpers[name].box.setFromObject(objects[name]);
+      boundsHelpers[name].updateMatrixWorld(true);
+    }
   }
   const evidence = collectEvidence();
   readout.textContent = JSON.stringify(evidence, null, 2);
@@ -145,22 +149,29 @@ function collectEvidence() {
   }
   return result;
 }
-function frameScene() {
+function framing() {
   const all = new THREE.Box3();
   for (const object of Object.values(objects)) all.expandByObject(object);
-  if (all.isEmpty()) return;
+  if (all.isEmpty()) return null;
   const sphere = all.getBoundingSphere(new THREE.Sphere());
   const radius = Math.max(sphere.radius, 0.1);
   const verticalDistance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2));
   const horizontalFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
   const horizontalDistance = radius / Math.sin(horizontalFov / 2);
-  camera.position.copy(sphere.center).add(new THREE.Vector3(1.6, 0.9, 2.2).normalize().multiplyScalar(Math.max(verticalDistance, horizontalDistance)));
-  camera.lookAt(sphere.center);
-  camera.near = Math.max(0.001, radius / 1000);
-  camera.far = Math.max(100, radius * 20);
+  return { center: sphere.center, distance: Math.max(verticalDistance, horizontalDistance) };
+}
+function setView(direction, up = new THREE.Vector3(0, 1, 0)) {
+  const fit = framing();
+  if (!fit) return;
+  camera.up.copy(up);
+  camera.position.copy(fit.center).addScaledVector(direction.clone().normalize(), fit.distance);
+  camera.lookAt(fit.center);
+  camera.near = Math.max(0.001, fit.distance / 1000);
+  camera.far = Math.max(100, fit.distance * 20);
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
 }
+function frameScene() { setView(new THREE.Vector3(1.6, 0.9, 2.2)); }
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -191,8 +202,7 @@ try {
     objects[name] = wrapper;
     scene.add(wrapper);
     setPose(name, parsePose(name));
-    const bounds = new THREE.Box3().setFromObject(wrapper);
-    const helper = new THREE.Box3Helper(bounds, name === "arms" ? 0x67c9ff : 0xffbb65);
+    const helper = new THREE.Box3Helper(new THREE.Box3().setFromObject(wrapper), name === "arms" ? 0x67c9ff : 0xffbb65);
     boundsHelpers[name] = helper;
     scene.add(helper);
   }
@@ -202,6 +212,13 @@ try {
   sync();
   window.__VAST_READY__ = true;
   $("#frame").addEventListener("click", frameScene);
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.addEventListener("click", () => {
+      const directions = { front: [1, 0, 0], rear: [-1, 0, 0], left: [0, 0, 1], right: [0, 0, -1], top: [0, 1, 0] };
+      const direction = new THREE.Vector3(...directions[button.dataset.view]);
+      setView(direction, button.dataset.view === "top" ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0));
+    });
+  }
   $("#download").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(collectEvidence(), null, 2) + "\n"], { type: "application/json" });
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "vast-grip-pose-evidence.json"; link.click(); URL.revokeObjectURL(link.href);
