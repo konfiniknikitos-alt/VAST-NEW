@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-// This is a diagnostic assembly, not a posed/validated weapon hold. Both GLTF
-// roots retain their imported transforms; no relative transform is guessed.
+// Diagnostic assembly only: source roots are not translated, rotated, scaled, or posed.
 const query = new URLSearchParams(location.search);
 const mode = query.get("mode") === "candidate" ? "candidate" : "inspection";
 const requestedView = query.get("view") || (mode === "candidate" ? "candidate" : "threequarter");
@@ -34,7 +33,6 @@ function boxRecord(box) {
   return { min: vec(box.min), max: vec(box.max), size: vec(box.getSize(new THREE.Vector3())), center: vec(box.getCenter(new THREE.Vector3())) };
 }
 function transformRecord(root) {
-  // updateWorldMatrix does not alter the imported local matrix/root transform.
   root.updateWorldMatrix(true, true);
   return {
     position: vec(root.position), quaternion: quat(root.quaternion), scale: vec(root.scale),
@@ -55,7 +53,7 @@ function inspect(root, clips) {
   const bones = [], nodes = [];
   let meshCount = 0, skinnedMeshCount = 0, vertexCount = 0, triangleCount = 0;
   root.traverse(object => {
-    nodes.push({ name: object.name || "", type: object.type });
+    nodes.push({ name: object.name || "", type: object.type, parent: object.parent?.name || null });
     if (object.isMesh) {
       meshCount++;
       if (object.isSkinnedMesh) skinnedMeshCount++;
@@ -63,7 +61,20 @@ function inspect(root, clips) {
       if (position) vertexCount += position.count;
       triangleCount += object.geometry?.index ? object.geometry.index.count / 3 : (position?.count || 0) / 3;
     }
-    if (object.isBone) bones.push({ name: object.name || "(unnamed)", nameHint: nameHint(object.name || ""), parent: object.parent?.name || null });
+    if (object.isBone) {
+      const ancestors = [];
+      for (let parent = object.parent; parent && parent !== root; parent = parent.parent) ancestors.unshift(parent.name || "(unnamed)");
+      const worldPosition = new THREE.Vector3();
+      const worldQuaternion = new THREE.Quaternion();
+      object.getWorldPosition(worldPosition);
+      object.getWorldQuaternion(worldQuaternion);
+      bones.push({
+        name: object.name || "(unnamed)", nameHint: nameHint(object.name || ""),
+        parent: object.parent?.name || null, ancestorPath: ancestors,
+        localPosition: vec(object.position), localQuaternion: quat(object.quaternion),
+        worldPosition: vec(worldPosition), worldQuaternion: quat(worldQuaternion)
+      });
+    }
   });
   return {
     bounds: boxRecord(box), rootTransform: transformRecord(root), meshCount, skinnedMeshCount,
@@ -88,7 +99,7 @@ try {
   const [armsGltf, akGltf] = await Promise.all([loader.loadAsync(sources.arms), loader.loadAsync(sources.ak)]);
   const armsRoot = armsGltf.scene;
   const akRoot = akGltf.scene;
-  // Shared GLTF Y-up scene, numeric units not assumed. Keep source roots exactly as imported.
+  // GLTF Y-up world; units and semantic alignment of the separate authoring origins are unknown.
   scene.add(armsRoot, akRoot);
   const arms = inspect(armsRoot, armsGltf.animations);
   const ak = inspect(akRoot, akGltf.animations);
@@ -109,7 +120,7 @@ try {
 
   const report = {
     mode, view,
-    coordinateSystem: "GLTF Y-up; both unmodified source roots in one shared Three.js scene",
+    coordinateSystem: "GLTF Y-up; both unmodified source roots in one shared Three.js scene. The separate assets' authoring origins are not proven to be semantically aligned.",
     units: "GLB unit convention unknown; bounds are numeric imported world coordinates",
     sourceUrls: sources,
     transforms: { arms: arms.rootTransform, ak: ak.rootTransform },
@@ -118,7 +129,7 @@ try {
     models: { arms, ak },
     gripValidation: {
       status: "not-confirmed",
-      reason: "The scene has no verified semantic palm/grip/handguard anchors and no validated rig pose. Source asset geometry and rig cannot be independently inspected in this execution; no guessed transforms are applied.",
+      reason: "No verified semantic palm/grip/handguard anchors or validated rig pose are established. AABB measurements cannot establish a hold; no guessed transforms are applied.",
       rightPalmToPistolGrip: null, leftPalmToHandguard: null, controlPoints: [],
       meshIntersectionFraction: null, collisionMethod: "not available"
     },
@@ -126,7 +137,7 @@ try {
     reference: "/references/IMG_1563.jpeg"
   };
   window.__VAST_ASSEMBLY__ = report;
-  status.textContent = `${mode.toUpperCase()} · ${view}\nOriginal roots in shared GLTF Y-up coordinates; bounds are numeric.\nAABB separation: ${report.broadPhase.minimumAabbDistance} (not contact)\nGrip: NOT CONFIRMED · no verified contact anchors or pose`;
+  status.textContent = `${mode.toUpperCase()} · ${view}\nOriginal roots in shared GLTF Y-up coordinates; authoring-origin alignment unknown.\nAABB separation: ${report.broadPhase.minimumAabbDistance} (not contact)\nGrip: NOT CONFIRMED · no verified contact anchors or pose`;
   window.__VAST_READY__ = true;
 } catch (error) {
   status.textContent = `ERROR: ${error.message}`;
