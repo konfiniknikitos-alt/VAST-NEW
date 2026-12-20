@@ -1,208 +1,26 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-
-const ASSETS = {
-  arms: "/assets/models/free_fps_arms_gameready_-_rigged.glb",
-  ak: "/assets/models/corrupted_ak%202.glb"
-};
-const DEFAULT = {
-  arms: { position: [-0.45, 0, 0], rotation: [0, 0, 0], scale: 1 },
-  ak: { position: [0.45, 0, 0], rotation: [0, 0, 0], scale: 1 }
-};
-const fields = ["x", "y", "z"];
-const $ = selector => document.querySelector(selector);
-const status = $("#status");
-const controls = $("#controls");
-const readout = $("#readout");
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x252a32);
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.001, 10000);
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(1);
-renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-$("#stage").appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x596273, 2.1));
-const key = new THREE.DirectionalLight(0xffffff, 2.5);
-key.position.set(4, 7, 6);
-scene.add(key);
-const fill = new THREE.DirectionalLight(0xb9d7ff, 1.1);
-fill.position.set(-5, 1, -4);
-scene.add(fill);
-const grid = new THREE.GridHelper(10, 40, 0x657080, 0x414955);
-scene.add(grid);
-scene.add(new THREE.AxesHelper(0.5));
-
-const objects = {};
-const meta = {};
-const params = new URLSearchParams(location.search);
-const num = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : fallback;
-const fmt = v => +v.toFixed(6);
-const vec = v => ({ x: fmt(v.x), y: fmt(v.y), z: fmt(v.z) });
-const isFiniteArray = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
-
-function parsePose(name) {
-  let source;
-  try { source = JSON.parse(params.get(name) || "null"); } catch { source = null; }
-  const fallback = DEFAULT[name];
-  return {
-    position: isFiniteArray(source?.position) ? source.position : [...fallback.position],
-    rotation: isFiniteArray(source?.rotation) ? source.rotation : [...fallback.rotation],
-    scale: Number.isFinite(source?.scale) && source.scale > 0 ? source.scale : fallback.scale
-  };
-}
-function setPose(name, pose) {
-  const obj = objects[name];
-  obj.position.fromArray(pose.position);
-  obj.rotation.order = "XYZ";
-  obj.rotation.set(...pose.rotation.map(THREE.MathUtils.degToRad));
-  obj.scale.setScalar(pose.scale);
-  obj.updateMatrixWorld(true);
-}
-function poseOf(name) {
-  const o = objects[name];
-  return { position: [fmt(o.position.x), fmt(o.position.y), fmt(o.position.z)],
-    rotation: [fmt(THREE.MathUtils.radToDeg(o.rotation.x)), fmt(THREE.MathUtils.radToDeg(o.rotation.y)), fmt(THREE.MathUtils.radToDeg(o.rotation.z))], scale: fmt(o.scale.x) };
-}
-function createInputs(name) {
-  const title = document.createElement("h2");
-  title.textContent = name === "arms" ? "Hands / arms" : "AK";
-  controls.append(title);
-  const makeRow = (key, label, values, type) => {
-    const row = document.createElement("div");
-    row.className = type === "scale" ? "scale" : "row";
-    const caption = document.createElement("label"); caption.textContent = label; row.append(caption);
-    if (type !== "scale") row.append(document.createElement("span"), document.createElement("span"), document.createElement("span"));
-    fields.forEach((axis, i) => {
-      if (type === "scale" && i > 0) return;
-      const input = document.createElement("input");
-      input.type = "number"; input.step = "0.01";
-      input.setAttribute("aria-label", `${name} ${label} ${axis}`);
-      input.dataset.key = key; input.dataset.axis = String(i);
-      input.value = String(values[i] ?? values[0]);
-      input.addEventListener("input", () => {
-        const pose = poseOf(name);
-        if (key === "scale") pose.scale = Math.max(0.000001, num(input.value, pose.scale));
-        else pose[key][i] = num(input.value, pose[key][i]);
-        setPose(name, pose); sync();
-      });
-      row.append(input);
-    });
-    controls.append(row);
-  };
-  const pose = poseOf(name);
-  makeRow("position", "pos", pose.position, "vec");
-  makeRow("rotation", "rot°", pose.rotation, "vec");
-  makeRow("scale", "scale", [pose.scale], "scale");
-}
-function sync() {
-  for (const name of ["arms", "ak"]) {
-    const pose = poseOf(name);
-    for (const input of controls.querySelectorAll(`input[aria-label^="${name} "]`)) {
-      const key = input.dataset.key;
-      const axis = Number(input.dataset.axis);
-      const value = key === "scale" ? pose.scale : pose[key][axis];
-      if (document.activeElement !== input) input.value = String(value);
-    }
-  }
-  const evidence = collectEvidence();
-  readout.textContent = JSON.stringify(evidence, null, 2);
-  $("#download").disabled = false;
-  $("#copy").disabled = false;
-  window.__VAST_ASSEMBLY__ = evidence;
-  renderer.render(scene, camera);
-}
-function boundsOf(root) {
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  return { min: vec(box.min), max: vec(box.max), size: vec(box.getSize(new THREE.Vector3())), center: vec(box.getCenter(new THREE.Vector3())) };
-}
-function collectEvidence() {
-  scene.updateMatrixWorld(true);
-  const result = { schema: "vast-static-grip-pose-evidence/v1", capturedAt: new Date().toISOString(),
-    disclaimer: "Transforms and bounds are measured data, not proof of grip contact or visual correctness. Initial values intentionally stage the assets apart.",
-    coordinateConvention: "Three.js world coordinates; Y up; rotations are XYZ Euler degrees; translations and bounds use source GLB units; no normalization is applied.",
-    assets: {} };
-  for (const name of ["arms", "ak"]) {
-    const obj = objects[name];
-    obj.updateMatrixWorld(true);
-    result.assets[name] = { source: ASSETS[name], nativeBounds: meta[name].nativeBounds,
-      originalNodeTransform: meta[name].originalNodeTransform, appliedRootPose: poseOf(name),
-      rootWorldMatrix: obj.matrixWorld.elements.map(fmt), worldPosition: vec(obj.getWorldPosition(new THREE.Vector3())),
-      worldQuaternionXYWZ: obj.getWorldQuaternion(new THREE.Quaternion()).toArray().map(fmt),
-      worldScale: vec(obj.getWorldScale(new THREE.Vector3())), worldBounds: boundsOf(obj), hierarchy: meta[name].hierarchy,
-      boneNames: meta[name].boneNames, animations: meta[name].animations };
-  }
-  return result;
-}
-function frameScene() {
-  const all = new THREE.Box3();
-  for (const object of Object.values(objects)) all.expandByObject(object);
-  if (all.isEmpty()) return;
-  const sphere = all.getBoundingSphere(new THREE.Sphere());
-  const radius = Math.max(sphere.radius, 0.1);
-  const viewHeight = innerHeight * 0.92;
-  const viewWidth = (innerWidth - Math.min(410, innerWidth * 0.42)) * 0.92;
-  const verticalDistance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2));
-  const horizontalFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-  const horizontalDistance = radius / Math.sin(horizontalFov / 2);
-  camera.position.copy(sphere.center).add(new THREE.Vector3(1.6, 0.9, 2.2).normalize().multiplyScalar(Math.max(verticalDistance, horizontalDistance)));
-  camera.lookAt(sphere.center);
-  camera.near = Math.max(0.001, radius / 1000);
-  camera.far = Math.max(100, radius * 20);
-  camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
-  void viewHeight; void viewWidth;
-}
-function resize() {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  frameScene();
-}
-
-try {
-  const loader = new GLTFLoader();
-  for (const name of ["arms", "ak"]) {
-    const gltf = await loader.loadAsync(ASSETS[name]);
-    const root = gltf.scene;
-    const nativeBounds = boundsOf(root);
-    const boneNames = [], hierarchy = [];
-    root.traverse(o => {
-      hierarchy.push({ name: o.name || "", type: o.type, parent: o.parent?.name || null,
-        localPosition: vec(o.position), localRotationXYZRadians: [fmt(o.rotation.x), fmt(o.rotation.y), fmt(o.rotation.z)], localScale: vec(o.scale) });
-      if (o.isBone) boneNames.push(o.name || "(unnamed)");
-    });
-    meta[name] = { nativeBounds, boneNames,
-      originalNodeTransform: { position: vec(root.position), rotationXYZRadians: [fmt(root.rotation.x), fmt(root.rotation.y), fmt(root.rotation.z)], scale: vec(root.scale) },
-      hierarchy, animations: gltf.animations.map(c => ({ name: c.name, duration: fmt(c.duration), tracks: c.tracks.length })) };
-    objects[name] = root;
-    scene.add(root);
-    setPose(name, parsePose(name));
-  }
-  frameScene();
-  createInputs("arms"); createInputs("ak");
-  status.textContent = "Loaded. Adjust transforms; save evidence and provide an independently verified contact pose.";
-  sync();
-  window.__VAST_READY__ = true;
-  $("#frame").addEventListener("click", frameScene);
-  $("#download").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(collectEvidence(), null, 2) + "\n"], { type: "application/json" });
-    const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "vast-grip-pose-evidence.json"; link.click(); URL.revokeObjectURL(link.href);
-  });
-  $("#copy").addEventListener("click", async () => {
-    const current = collectEvidence();
-    const query = new URLSearchParams();
-    for (const name of ["arms", "ak"]) query.set(name, JSON.stringify(current.assets[name].appliedRootPose));
-    const url = `${location.origin}${location.pathname}?${query}`;
-    try { await navigator.clipboard.writeText(url); status.textContent = "Pose URL copied."; }
-    catch { status.textContent = "Clipboard unavailable; URL: " + url; }
-  });
-} catch (error) {
-  status.textContent = "ERROR: " + error.message;
-  window.__VAST_ERROR__ = String(error.stack || error);
-  window.__VAST_READY__ = true;
-}
-window.addEventListener("resize", resize);
+const ASSETS={arms:"/assets/models/free_fps_arms_gameready_-_rigged.glb",ak:"/assets/models/corrupted_ak%202.glb"};
+const DEFAULT={arms:{position:[-.45,0,0],rotation:[0,0,0],scale:1},ak:{position:[.45,0,0],rotation:[0,0,0],scale:1}};
+const $=s=>document.querySelector(s),status=$("#status"),controls=$("#controls"),groupRoot=$("#bone-groups"),readout=$("#readout"),params=new URLSearchParams(location.search),fmt=n=>+n.toFixed(6),vec=v=>[fmt(v.x),fmt(v.y),fmt(v.z)];
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x252a32);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.001,10000),renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;$("#stage").append(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x596273,2.1));const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(4,7,6);scene.add(key);const fill=new THREE.DirectionalLight(0xb9d7ff,1.1);fill.position.set(-5,1,-4);scene.add(fill);scene.add(new THREE.GridHelper(10,40,0x657080,0x414955));scene.add(new THREE.AxesHelper(.5));
+const objects={},meta={},bones=[],deltas={};let activeView="front";
+function parsed(name){try{return JSON.parse(params.get(name)||"null")}catch{return null}}
+function rootPose(name){const p=parsed(name),d=DEFAULT[name],arr=(v,f)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)?v:f;return{position:arr(p?.position,[...d.position]),rotation:arr(p?.rotation,[...d.rotation]),scale:Number.isFinite(p?.scale)&&p.scale>0?p.scale:d.scale}}
+function setRoot(name,p){const o=objects[name];o.position.fromArray(p.position);o.rotation.order="XYZ";o.rotation.set(...p.rotation.map(THREE.MathUtils.degToRad));o.scale.setScalar(p.scale);o.updateMatrixWorld(true)}
+function rootData(name){const o=objects[name];return{position:vec(o.position),rotationXYZDegrees:[fmt(THREE.MathUtils.radToDeg(o.rotation.x)),fmt(THREE.MathUtils.radToDeg(o.rotation.y)),fmt(THREE.MathUtils.radToDeg(o.rotation.z))],scale:fmt(o.scale.x)}}
+function bonePath(b){const a=[];for(let o=b;o&&o!==objects.arms;o=o.parent)if(o.isBone)a.unshift(o.name);return a.join("/")}
+function applyBone(b){const d=deltas[b.userData.poseKey]||[0,0,0],q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...d.map(THREE.MathUtils.degToRad),"XYZ"));b.quaternion.copy(b.userData.restQuaternion).multiply(q);}
+function classify(b){const s=(b.userData.path+" "+b.name).toLowerCase();if(/thumb|index|middle|ring|pinky|finger/.test(s))return"Fingers";if(/hand|palm|wrist/.test(s))return"Hands / wrists";if(/forearm|lower.?arm/.test(s))return"Forearms";return"Other bones"}
+function makeBoneControls(){const groups={};for(const b of bones){const group=classify(b);(groups[group]??=[]).push(b)}for(const [group,list]of Object.entries(groups)){const section=document.createElement("details");section.className="bone";section.open=group!=="Other bones";const summary=document.createElement("summary");summary.textContent=`${group} (${list.length})`;section.append(summary);for(const b of list){const row=document.createElement("div");row.className="row";const label=document.createElement("label");label.title=b.userData.path;label.textContent=b.name||"(unnamed)";row.append(label);for(let i=0;i<3;i++){const input=document.createElement("input");input.type="number";input.step="1";input.value="0";input.setAttribute("aria-label",`${b.userData.poseKey} delta ${"XYZ"[i]}`);input.addEventListener("input",()=>{const d=deltas[b.userData.poseKey]||[0,0,0];d[i]=Number(input.value)||0;deltas[b.userData.poseKey]=d;applyBone(b);sync()});row.append(input)}section.append(row)}groupRoot.append(section)}}
+function bounds(root){root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(root);return{min:vec(b.min),max:vec(b.max),size:vec(b.getSize(new THREE.Vector3())),center:vec(b.getCenter(new THREE.Vector3()))}}
+function evidence(){scene.updateMatrixWorld(true);return{schema:"vast-static-grip-pose/v2",disclaimer:"Calibration evidence only. No contact pose is asserted; wrapper defaults intentionally stage assets apart.",coordinateConvention:{world:"Three.js Y-up; source GLB coordinates and units retained",wrapperRotation:"XYZ Euler degrees",boneRotation:"local post-multiplied XYZ Euler delta from original GLB local rest quaternion; quaternion order [x,y,z,w]",positions:"source GLB units; no bounds normalization"},view:activeView,assets:Object.fromEntries(["arms","ak"].map(n=>[n,{source:ASSETS[n],wrapper:rootData(n),worldBounds:bounds(objects[n]),nativeBounds:meta[n].nativeBounds,animations:meta[n].animations,boneNames:meta[n].boneNames}])),bones:bones.map(b=>{const d=deltas[b.userData.poseKey]||[0,0,0];return{name:b.name,path:b.userData.path,group:classify(b),deltaXYZDegrees:d.map(fmt),localQuaternionXYWZ:b.quaternion.toArray().map(fmt)}})}}
+function sync(){for(const n of ["arms","ak"]){const p=rootData(n);for(const i of controls.querySelectorAll(`[data-asset="${n}"]`)){let v=i.dataset.key==="scale"?p.scale:p[i.dataset.key][Number(i.dataset.axis)];if(document.activeElement!==i)i.value=String(v)}}const e=evidence();readout.textContent=JSON.stringify(e,null,2);$("#download").disabled=false;$("#copy").disabled=false;window.__VAST_ASSEMBLY__=e;renderer.render(scene,camera)}
+function rootControls(name){const h=document.createElement("h2");h.textContent=name==="arms"?"Hands / arms wrapper":"AK wrapper";controls.append(h);for(const [key,label,values]of [["position","pos",rootData(name).position],["rotation","rot°",rootData(name).rotationXYZDegrees],["scale","scale",[1]]]){const row=document.createElement("div");row.className="row";const l=document.createElement("label");l.textContent=label;row.append(l);for(let i=0;i<(key==="scale"?1:3);i++){const input=document.createElement("input");input.type="number";input.step=".01";input.dataset.asset=name;input.dataset.key=key;input.dataset.axis=String(i);input.value=values[i];input.addEventListener("input",()=>{const p=rootData(name);if(key==="scale")p.scale=Math.max(.000001,Number(input.value)||p.scale);else p[key][i]=Number(input.value)||0;setRoot(name,p);sync()});row.append(input)}controls.append(row)}}
+function frame(){const box=new THREE.Box3();for(const o of Object.values(objects))box.expandByObject(o);if(box.isEmpty())return;const sphere=box.getBoundingSphere(new THREE.Sphere()),radius=Math.max(sphere.radius,.1);camera.fov=activeView==="first-person"?65:42;camera.aspect=innerWidth/innerHeight;const dir=activeView==="side"?new THREE.Vector3(1,.1,0):activeView==="first-person"?new THREE.Vector3(0,-.18,1):new THREE.Vector3(0,.12,1);const dist=radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.25;camera.position.copy(sphere.center).addScaledVector(dir.normalize(),dist);camera.up.set(0,1,0);camera.lookAt(sphere.center);camera.near=Math.max(.001,radius/1000);camera.far=Math.max(100,radius*20);camera.updateProjectionMatrix();renderer.render(scene,camera)}
+function importPose(data){for(const n of ["arms","ak"])if(data.assets?.[n]?.wrapper)setRoot(n,data.assets[n].wrapper);for(const x of data.bones||[]){const b=bones.find(v=>v.userData.poseKey===x.path||v.userData.poseKey===x.name);if(b&&Array.isArray(x.deltaXYZDegrees)&&x.deltaXYZDegrees.length===3){deltas[b.userData.poseKey]=x.deltaXYZDegrees.map(Number);applyBone(b)}}activeView=data.view||activeView;frame();sync()}
+try{const loader=new GLTFLoader();for(const name of["arms","ak"]){const gltf=await loader.loadAsync(ASSETS[name]),root=gltf.scene;objects[name]=root;const nativeBounds=bounds(root),boneNames=[];root.traverse(o=>{if(o.isBone){o.userData.restQuaternion=o.quaternion.clone();o.userData.path=bonePath(o);o.userData.poseKey=o.userData.path||o.name;bones.push(o);boneNames.push(o.name)}});meta[name]={nativeBounds,boneNames,animations:gltf.animations.map(a=>({name:a.name,duration:fmt(a.duration),tracks:a.tracks.length}))};scene.add(root);setRoot(name,rootPose(name))}const pose=parsed("pose");if(pose)importPose(pose);rootControls("arms");rootControls("ak");makeBoneControls();status.textContent=`Loaded both original GLBs; ${bones.length} bones. Bone side assignment requires visual verification.`;frame();sync();window.__VAST_READY__=true;
+$("#frame").addEventListener("click",frame);document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{activeView=b.dataset.view;frame();sync()}));$("#reset").addEventListener("click",()=>{for(const n of["arms","ak"])setRoot(n,DEFAULT[n]);for(const b of bones){deltas[b.userData.poseKey]=[0,0,0];b.quaternion.copy(b.userData.restQuaternion)}for(const i of groupRoot.querySelectorAll("input"))i.value="0";activeView="front";frame();sync()});$("#download").addEventListener("click",()=>{const blob=new Blob([JSON.stringify(evidence(),null,2)+"\n"],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="vast-static-grip-pose.json";a.click();URL.revokeObjectURL(a.href)});$("#copy").addEventListener("click",async()=>{const q=new URLSearchParams();for(const n of["arms","ak"])q.set(n,JSON.stringify(rootData(n)));q.set("pose",JSON.stringify(evidence()));const url=location.origin+location.pathname+"?"+q;try{await navigator.clipboard.writeText(url);status.textContent="Pose URL copied."}catch{status.textContent="Clipboard unavailable; pose URL is in console.";console.log(url)}});$("#import-file").addEventListener("change",async e=>{try{importPose(JSON.parse(await e.target.files[0].text()));status.textContent="Pose JSON imported."}catch(err){status.textContent="Import failed: "+err.message}})}catch(error){status.textContent="ERROR: "+error.message;window.__VAST_ERROR__=String(error.stack||error);window.__VAST_READY__=true}
+window.addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);frame()});
