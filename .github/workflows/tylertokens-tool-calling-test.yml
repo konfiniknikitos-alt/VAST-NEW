@@ -1,0 +1,65 @@
+name: TylerTokens tool-calling capability test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe OpenAI-compatible tool calling
+        env:
+          TYLERTOKENS_API_KEY: ${{ secrets.TYLERTOKENS_API_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${TYLERTOKENS_API_KEY:-}" ]; then
+            echo "::error::Missing GitHub secret TYLERTOKENS_API_KEY"
+            exit 1
+          fi
+
+          payload="$(jq -n '{
+            model: "gpt-6.3-astra",
+            messages: [
+              {
+                role: "user",
+                content: "Вызови инструмент report_progress ровно один раз и передай в аргументе status строку READY. Не отвечай обычным текстом."
+              }
+            ],
+            tools: [
+              {
+                type: "function",
+                function: {
+                  name: "report_progress",
+                  description: "Test-only capability probe. Do not execute external actions.",
+                  parameters: {
+                    type: "object",
+                    properties: {
+                      status: { type: "string" }
+                    },
+                    required: ["status"],
+                    additionalProperties: false
+                  }
+                }
+              }
+            ],
+            tool_choice: "required"
+          }')"
+
+          response="$(curl --silent --show-error --fail-with-body \
+            https://tyler-tokens.life/v1/chat/completions \
+            -H "Authorization: Bearer ${TYLERTOKENS_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d "$payload")"
+
+          echo "$response" | jq '{model, finish_reason: .choices[0].finish_reason, tool_calls: .choices[0].message.tool_calls, content: .choices[0].message.content}'
+
+          echo "$response" | jq -e '
+            (.choices[0].message.tool_calls // []) |
+            any(.[]; .function.name == "report_progress")
+          ' >/dev/null
+
+          echo "Tool-calling capability confirmed."
