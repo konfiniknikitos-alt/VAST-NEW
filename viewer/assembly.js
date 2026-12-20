@@ -36,6 +36,8 @@ scene.add(grid);
 scene.add(new THREE.AxesHelper(0.5));
 
 const objects = {};
+const sourceScenes = {};
+const boundsHelpers = {};
 const meta = {};
 const params = new URLSearchParams(location.search);
 const num = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : fallback;
@@ -123,15 +125,21 @@ function collectEvidence() {
   scene.updateMatrixWorld(true);
   const result = { schema: "vast-static-grip-pose-evidence/v1", capturedAt: new Date().toISOString(),
     disclaimer: "Transforms and bounds are measured data, not proof of grip contact or visual correctness. Initial values intentionally stage the assets apart.",
-    coordinateConvention: "Three.js world coordinates; Y up; rotations are XYZ Euler degrees; translations and bounds use source GLB units; no normalization is applied.",
+    coordinateConvention: "Three.js world coordinates; Y up; editable wrapper rotations are XYZ Euler degrees; translations and bounds use source GLB units; no normalization is applied. GLB scene-root transforms are preserved beneath the editable wrapper.",
     assets: {} };
   for (const name of ["arms", "ak"]) {
     const obj = objects[name];
+    const source = sourceScenes[name];
     obj.updateMatrixWorld(true);
+    source.updateMatrixWorld(true);
     result.assets[name] = { source: ASSETS[name], nativeBounds: meta[name].nativeBounds,
-      originalNodeTransform: meta[name].originalNodeTransform, appliedRootPose: poseOf(name),
-      rootWorldMatrix: obj.matrixWorld.elements.map(fmt), worldPosition: vec(obj.getWorldPosition(new THREE.Vector3())),
-      worldQuaternionXYWZ: obj.getWorldQuaternion(new THREE.Quaternion()).toArray().map(fmt),
+      originalNodeTransform: meta[name].originalNodeTransform,
+      sourceSceneLocalMatrix: source.matrix.elements.map(fmt),
+      appliedRootPose: poseOf(name),
+      wrapperWorldMatrix: obj.matrixWorld.elements.map(fmt),
+      sourceSceneWorldMatrix: source.matrixWorld.elements.map(fmt),
+      worldPosition: vec(obj.getWorldPosition(new THREE.Vector3())),
+      worldQuaternionXYZW: obj.getWorldQuaternion(new THREE.Quaternion()).toArray().map(fmt),
       worldScale: vec(obj.getWorldScale(new THREE.Vector3())), worldBounds: boundsOf(obj), hierarchy: meta[name].hierarchy,
       boneNames: meta[name].boneNames, animations: meta[name].animations };
   }
@@ -143,8 +151,6 @@ function frameScene() {
   if (all.isEmpty()) return;
   const sphere = all.getBoundingSphere(new THREE.Sphere());
   const radius = Math.max(sphere.radius, 0.1);
-  const viewHeight = innerHeight * 0.92;
-  const viewWidth = (innerWidth - Math.min(410, innerWidth * 0.42)) * 0.92;
   const verticalDistance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2));
   const horizontalFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
   const horizontalDistance = radius / Math.sin(horizontalFov / 2);
@@ -154,7 +160,6 @@ function frameScene() {
   camera.far = Math.max(100, radius * 20);
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  void viewHeight; void viewWidth;
 }
 function resize() {
   camera.aspect = innerWidth / innerHeight;
@@ -167,24 +172,33 @@ try {
   const loader = new GLTFLoader();
   for (const name of ["arms", "ak"]) {
     const gltf = await loader.loadAsync(ASSETS[name]);
-    const root = gltf.scene;
-    const nativeBounds = boundsOf(root);
+    const source = gltf.scene;
+    source.updateMatrixWorld(true);
+    const nativeBounds = boundsOf(source);
     const boneNames = [], hierarchy = [];
-    root.traverse(o => {
+    source.traverse(o => {
       hierarchy.push({ name: o.name || "", type: o.type, parent: o.parent?.name || null,
         localPosition: vec(o.position), localRotationXYZRadians: [fmt(o.rotation.x), fmt(o.rotation.y), fmt(o.rotation.z)], localScale: vec(o.scale) });
       if (o.isBone) boneNames.push(o.name || "(unnamed)");
     });
     meta[name] = { nativeBounds, boneNames,
-      originalNodeTransform: { position: vec(root.position), rotationXYZRadians: [fmt(root.rotation.x), fmt(root.rotation.y), fmt(root.rotation.z)], scale: vec(root.scale) },
+      originalNodeTransform: { position: vec(source.position), rotationXYZRadians: [fmt(source.rotation.x), fmt(source.rotation.y), fmt(source.rotation.z)], scale: vec(source.scale) },
       hierarchy, animations: gltf.animations.map(c => ({ name: c.name, duration: fmt(c.duration), tracks: c.tracks.length })) };
-    objects[name] = root;
-    scene.add(root);
+    const wrapper = new THREE.Group();
+    wrapper.name = `editable-${name}-pose-wrapper`;
+    wrapper.add(source);
+    sourceScenes[name] = source;
+    objects[name] = wrapper;
+    scene.add(wrapper);
     setPose(name, parsePose(name));
+    const bounds = new THREE.Box3().setFromObject(wrapper);
+    const helper = new THREE.Box3Helper(bounds, name === "arms" ? 0x67c9ff : 0xffbb65);
+    boundsHelpers[name] = helper;
+    scene.add(helper);
   }
   frameScene();
   createInputs("arms"); createInputs("ak");
-  status.textContent = "Loaded. Adjust transforms; save evidence and provide an independently verified contact pose.";
+  status.textContent = "Loaded. Bounds are overlays only; set a candidate pose, then save its JSON and browser screenshot for independent review.";
   sync();
   window.__VAST_READY__ = true;
   $("#frame").addEventListener("click", frameScene);
