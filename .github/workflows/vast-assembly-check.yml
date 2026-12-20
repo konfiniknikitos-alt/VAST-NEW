@@ -1,0 +1,43 @@
+name: VAST-NEW assembly browser check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "viewer/assembly.html"
+      - "viewer/assembly.js"
+      - "scripts/run-assembly-check.mjs"
+      - "assets/models/**"
+      - "references/IMG_1563.jpeg"
+      - "package.json"
+      - ".github/workflows/vast-assembly-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assembly-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run real assembly browser capture
+        run: npm run check:assembly
+      - name: Upload assembly evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vast-new-assembly-browser-evidence
+          path: audit-output/assembly/
+          if-no-files-found: warn
+          retention-days: 14
