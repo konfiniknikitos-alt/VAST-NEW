@@ -1,4 +1,5 @@
 name: VAST-NEW assembly browser check
+# Enabled on the default branch; PR updates run the real browser capture.
 
 on:
   pull_request:
