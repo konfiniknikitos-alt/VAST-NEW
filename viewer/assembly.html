@@ -18,10 +18,12 @@
   <div id="stage"></div>
   <aside id="panel">
     <h1>Static assembly diagnostics</h1>
-    <p class="note">Inspection/calibration scene only. The default display stages the unmodified assets apart using their measured bounds; it is not a grip pose. Native GLB units are retained (initial uniform scale 1).</p>
+    <p class="note">Inspection/calibration scene only. Defaults deliberately stage the original assets apart using measured native bounds (no normalization); this is not a grip pose. Colored boxes show each asset's world-space bounds and may enclose empty space around its geometry. No animation is applied.</p>
     <div id="status">Loading original GLBs…</div>
     <div id="controls"></div>
-    <button id="frame">Frame scene</button><button id="download" disabled>Download pose evidence JSON</button><button id="copy" disabled>Copy pose URL</button>
+    <button id="frame">Frame scene</button>
+    <button data-view="front">Front</button><button data-view="rear">Rear</button><button data-view="left">Left</button><button data-view="right">Right</button><button data-view="top">Top</button>
+    <button id="download" disabled>Download pose evidence JSON</button><button id="copy" disabled>Copy pose URL</button>
     <div id="readout"></div>
   </aside>
   <script type="module" src="/viewer/assembly.js"></script>
