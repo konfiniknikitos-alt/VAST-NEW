@@ -1,76 +1,99 @@
 import { chromium } from "playwright";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 
-const base = "http://127.0.0.1:4173";
-const server = spawn("python3", ["-m", "http.server", "4173", "--bind", "127.0.0.1"], { stdio: "ignore" });
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const origin = "http://127.0.0.1:4173";
 const output = "audit-output/assembly";
 const inputs = [
   "assets/models/free_fps_arms_gameready_-_rigged.glb",
   "assets/models/corrupted_ak 2.glb",
   "references/IMG_1563.jpeg"
 ];
+const views = ["candidate", "front", "back", "left", "right", "top", "threequarter"];
+const sha256 = data => createHash("sha256").update(data).digest("hex");
+const server = spawn("python3", ["-m", "http.server", "4173", "--bind", "127.0.0.1"], { stdio: "ignore" });
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let browser;
 try {
-  let ready = false;
-  for (let i = 0; i < 60; i++) {
-    try { const response = await fetch(`${base}/viewer/assembly.html`); if (response.ok) { ready = true; break; } } catch {}
+  let serverReady = false;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try { const response = await fetch(`${origin}/viewer/assembly.html`); if (response.ok) { serverReady = true; break; } } catch {}
     await sleep(250);
   }
-  if (!ready) throw new Error("Assembly static server did not start.");
+  if (!serverReady) throw new Error("Assembly static server did not start.");
+
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  const fileRecords = {};
-  for (const file of inputs) {
-    const bytes = await fs.readFile(file);
-    fileRecords[file] = { sizeBytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") };
+  const inputFiles = {};
+  for (const filename of inputs) {
+    const data = await fs.readFile(filename);
+    inputFiles[filename] = { sizeBytes: data.byteLength, sha256: sha256(data) };
   }
+
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader"] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await fs.mkdir(`${output}/renders`, { recursive: true });
   const captures = [];
-  const views = ["candidate", "front", "back", "left", "right", "top", "threequarter"];
+  let sourceInspection;
   for (const view of views) {
     const mode = view === "candidate" ? "candidate" : "inspection";
-    await page.goto(`${base}/viewer/assembly.html?mode=${mode}&view=${view}`, { waitUntil: "load" });
+    await page.goto(`${origin}/viewer/assembly.html?mode=${mode}&view=${view}`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
     const error = await page.evaluate(() => window.__VAST_ERROR__ || null);
     if (error) throw new Error(`${view}: ${error}`);
-    const report = await page.evaluate(() => window.__VAST_ASSEMBLY__);
-    if (!report) throw new Error(`${view}: assembly diagnostic data missing`);
-    if (view === "candidate") {
-      const ref = await page.locator("#reference").evaluate(img => ({ complete: img.complete, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight }));
-      if (!ref.complete || ref.naturalWidth < 1) throw new Error("Reference image failed to load in candidate scene.");
-      report.referenceLoaded = ref;
+    const diagnostic = await page.evaluate(() => window.__VAST_ASSEMBLY__);
+    if (!diagnostic?.models?.arms || !diagnostic?.models?.ak) throw new Error(`${view}: source model diagnostics missing`);
+    if (!diagnostic.bounds?.arms || !diagnostic.bounds?.ak || !diagnostic.transforms?.arms || !diagnostic.transforms?.ak) {
+      throw new Error(`${view}: measured bounds/transforms missing`);
     }
-    const name = `${view}.png`;
-    await page.screenshot({ path: `${output}/renders/${name}` });
-    const png = await fs.readFile(`${output}/renders/${name}`);
-    captures.push({ view, mode, png: `renders/${name}`, sizeBytes: png.byteLength, sha256: createHash("sha256").update(png).digest("hex"), diagnostic: report });
+    if (view === "candidate") {
+      const loadedReference = await page.locator("#reference").evaluate(img => ({
+        complete: img.complete, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight
+      }));
+      if (!loadedReference.complete || loadedReference.naturalWidth < 1 || loadedReference.naturalHeight < 1) {
+        throw new Error("The unmodified reference image did not load in the real candidate scene.");
+      }
+      diagnostic.referenceLoaded = loadedReference;
+      sourceInspection = {
+        coordinateSystem: diagnostic.coordinateSystem,
+        units: diagnostic.units,
+        transforms: diagnostic.transforms,
+        bounds: diagnostic.bounds,
+        broadPhase: diagnostic.broadPhase,
+        models: diagnostic.models,
+        gripValidation: diagnostic.gripValidation
+      };
+    }
+    const relativePng = `renders/${view}.png`;
+    await page.screenshot({ path: `${output}/${relativePng}` });
+    const png = await fs.readFile(`${output}/${relativePng}`);
+    captures.push({
+      view, mode, path: relativePng,
+      width: 1440, height: 900, sizeBytes: png.byteLength, sha256: sha256(png),
+      diagnostic
+    });
   }
   if (pageErrors.length) throw new Error(`Browser page errors: ${pageErrors.join("; ")}`);
+
   const manifest = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     commit,
     viewport: { width: 1440, height: 900, deviceScaleFactor: 1 },
-    inputFiles: fileRecords,
-    coordinatePolicy: "Original imported GLTF roots; common Three.js GLTF Y-up scene; no individual normalization or guessed transform. Bounds and transforms are measured by Three.js after import.",
+    inputFiles,
+    coordinatePolicy: "GLTF Y-up scene. Imported GLTF roots remain at source transforms (no per-model normalization or guessed pose). Asset authoring-origin compatibility and GLB units are unverified.",
     captures,
     assessment: {
       staticGripConfirmed: false,
-      limitation: "No semantic grip/handguard contact anchors or justified rig pose have been established. Distances in the report are only AABB broad-phase metrics; no claim of anatomical grip, mesh intersection percentage, or collision-free contact is made.",
-      boneCensus: "Actual bone names and name-based diagnostic labels are included in each capture report; labels are not proof of anatomical role."
+      limitation: "No verified anatomical grip/handguard anchors, static rig pose, hand-contact distances, or mesh-intersection percentage are established. AABB values are broad-phase measurements only and are not contact evidence.",
+      boneCensus: "Actual loaded bone names and hierarchy/world transforms appear in source-inspection.json. Name hints are not verified anatomical identifications."
     }
   };
-  await fs.writeFile(`${output}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
-  const inspection = { commit, inputFiles: fileRecords, models: captures[0].diagnostic.models, transforms: captures[0].diagnostic.transforms, bounds: captures[0].diagnostic.bounds, gripValidation: captures[0].diagnostic.gripValidation };
-  await fs.writeFile(`${output}/source-inspection.json`, JSON.stringify(inspection, null, 2) + "\n");
-  console.log(`Assembly capture completed at ${output}; static grip status: unverified.`);
+  await fs.writeFile(`${output}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
+  await fs.writeFile(`${output}/source-inspection.json`, `${JSON.stringify({ commit, inputFiles, ...sourceInspection }, null, 2)}\n`);
+  console.log(`Captured ${captures.length} views from real GLBs and reference; grip remains explicitly unconfirmed.`);
 } finally {
   if (browser) await browser.close();
   server.kill("SIGTERM");
