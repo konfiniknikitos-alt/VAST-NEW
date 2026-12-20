@@ -78,12 +78,15 @@ try {
   if (!candidateState.evidence?.assets?.arms || !candidateState.evidence?.assets?.ak) {
     throw new Error("Candidate did not load both original GLBs.");
   }
-  if (!candidateState.status.includes("two-point alignment baseline")) {
-    throw new Error("Candidate pose file was not loaded.");
+  if (!candidateState.status.includes("candidate mode: AK and asset roots locked")) {
+    throw new Error("Candidate mode did not enable the fixed-root calibration state.");
+  }
+  if (candidateState.evidence.roots.arms.position.some((v, i) => Math.abs(v - [-0.45, 0, 0][i]) > 1e-6) || candidateState.evidence.roots.ak.position.some((v, i) => Math.abs(v - [-0.466269, 0.304564, -0.23204][i]) > 1e-6)) {
+    throw new Error("Candidate mode did not preserve the original asset root positions.");
   }
   await page.screenshot({ path: path.join(output, "landmark-fit-candidate.png"), fullPage: true });
   await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
-  console.log("Assembly viewer loaded both GLBs; default and measured two-point baseline screenshots/evidence captured.");
+  console.log("Assembly viewer loaded both GLBs; default and fixed-root bone-calibration screenshots/evidence captured.");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
