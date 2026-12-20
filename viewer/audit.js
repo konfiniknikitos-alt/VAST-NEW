@@ -48,23 +48,34 @@ try{
  const gltf=await loader.loadAsync(assets[asset]);
  const root=gltf.scene;
  const originalBox=new THREE.Box3().setFromObject(root);
- const size=originalBox.getSize(new THREE.Vector3());
- const center=originalBox.getCenter(new THREE.Vector3());
- const maxDim=Math.max(size.x,size.y,size.z)||1;
- root.position.sub(center);
- root.scale.setScalar(1.8/maxDim);
+ const originalSize=originalBox.getSize(new THREE.Vector3());
+ const originalCenter=originalBox.getCenter(new THREE.Vector3());
+ const maxDim=Math.max(originalSize.x,originalSize.y,originalSize.z)||1;
+ const scale=1.8/maxDim;
+
+ // Scale first, then translate by the scaled center. Object3D position is
+ // not multiplied by its own scale, so the translation must include scale.
+ root.scale.setScalar(scale);
+ root.position.copy(originalCenter).multiplyScalar(-scale);
  scene.add(root);
- const d=2.8;
- // Both supplied assets have their longest axis along Z. Use side-on views
- // for front/back so the models are not viewed end-on. For the top view,
- // use Z as camera-up; Y would be parallel to the viewing direction.
- const positions={front:[d,0,0],back:[-d,0,0],left:[0,0,d],right:[0,0,-d],top:[0,d,0],threequarter:[d*.72,d*.48,d*.72]};
- const p=positions[view]||positions.front;
- camera.position.set(...p);
+
+ // Fit the camera to the transformed bounds instead of using a fixed distance.
+ const fittedBox=new THREE.Box3().setFromObject(root);
+ const fittedSphere=fittedBox.getBoundingSphere(new THREE.Sphere());
+ const d=Math.max(0.25,fittedSphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.25);
+ const directions={
+   front:[1,0,0],back:[-1,0,0],left:[0,0,1],right:[0,0,-1],
+   top:[0,1,0],threequarter:[0.72,0.48,0.72]
+ };
+ const direction=new THREE.Vector3(...(directions[view]||directions.front)).normalize();
+ camera.position.copy(fittedSphere.center).addScaledVector(direction,d);
  camera.up.set(0,1,0);
  if(view==="top")camera.up.set(0,0,-1);
- camera.lookAt(0,0,0);
- camera.near=0.001;camera.far=100;camera.updateProjectionMatrix();
+ camera.lookAt(fittedSphere.center);
+ camera.near=Math.max(0.001,d/100);
+ camera.far=d+fittedSphere.radius*10;
+ camera.updateProjectionMatrix();
+ camera.updateMatrixWorld(true);
  const data=inspect(root,gltf.animations,originalBox);
  window.__VAST_AUDIT__=data;
  status.textContent=`${asset.toUpperCase()} · ${view} · meshes ${data.meshCount} · bones ${data.boneCount} · animations ${data.animations.length}`;
