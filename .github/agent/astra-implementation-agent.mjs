@@ -131,3 +131,12 @@ if (!prs.some(pr => pr.head.ref === branch)) {
 } else {
   console.log(\`A pull request already exists for \${branch}\`);
 }
+
+
+// PRs created with GITHUB_TOKEN do not trigger other workflows automatically.
+// Dispatch the read-only 3D audit explicitly after Astra has created/updated the PR.
+await gh("actions/workflows/vast-3d-asset-audit.yml/dispatches", {
+  method: "POST",
+  body: JSON.stringify({ ref: "main" })
+});
+console.log("Dispatched the 3D asset audit workflow.");
