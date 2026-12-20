@@ -139,6 +139,54 @@ function nearestSurfaceSummary(targetPoints,handPoints){
  const ds=distances.map(x=>x.distance),pct=q=>ds.length?ds[Math.min(ds.length-1,Math.floor((ds.length-1)*q))]:null;
  return{sampleCount:distances.length,min:ds[0]??null,p10:pct(.1),median:pct(.5),p90:pct(.9),closestPairs:distances.slice(0,12)};
 }
+
+function findRigBone(prefix,side){
+ const entry=[...bones.entries()].find(([name])=>name.replaceAll(".","").startsWith(prefix+side+"_"));
+ return entry?.[1]||null;
+}
+function solveHandTarget(side,targetArray){
+ const upper=findRigBone("Arm_1",side),fore=findRigBone("Arm_2",side),wrist=findRigBone("Hand_1",side),palm=findRigBone("Hand_2",side);
+ if(!upper||!fore||!wrist||!palm)throw new Error("Missing "+side+" arm chain for IK");
+ const target=new THREE.Vector3(...targetArray),joints=[wrist.bone,fore.bone,upper.bone],end=palm.bone;
+ const worldPos=o=>o.getWorldPosition(new THREE.Vector3());
+ let error=Infinity;
+ for(let pass=0;pass<48;pass++){
+  for(const joint of joints){
+   joint.updateWorldMatrix(true,false);end.updateWorldMatrix(true,false);
+   const origin=worldPos(joint),from=worldPos(end).sub(origin),to=target.clone().sub(origin);
+   if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)continue;
+   from.normalize();to.normalize();
+   const qWorld=new THREE.Quaternion().setFromUnitVectors(from,to);
+   const angle=2*Math.acos(THREE.MathUtils.clamp(Math.abs(qWorld.w),-1,1));
+   if(angle>0.42)qWorld.slerp(new THREE.Quaternion(),1-0.42/angle);
+   const parent=joint.parent, parentWorld=parent?parent.getWorldQuaternion(new THREE.Quaternion()):new THREE.Quaternion();
+   const localDelta=parentWorld.clone().invert().multiply(qWorld).multiply(parentWorld);
+   joint.quaternion.premultiply(localDelta).normalize();
+   joint.updateWorldMatrix(true,true);
+  }
+  error=worldPos(end).distanceTo(target);
+  if(error<0.008)break;
+ }
+ for(const entry of [upper,fore,wrist]){
+  const delta=entry.rest.clone().invert().multiply(entry.bone.quaternion);
+  const euler=new THREE.Euler().setFromQuaternion(delta,"XYZ");
+  entry.delta=[euler.x,euler.y,euler.z].map(THREE.MathUtils.radToDeg).map(fmt);
+ }
+ return{side,target:vec(target),end:vec(worldPos(end)),error:fmt(error)};
+}
+function autoFitGrip(){
+ const grip=landmarks.ak_pistol_grip?.world,foregrip=landmarks.ak_foregrip?.world;
+ if(!grip||!foregrip)throw new Error("AK grip landmarks are missing");
+ // Palm pivots are placed just behind/below the manually marked weapon surfaces.
+ const rightTarget=[grip.x-0.018,grip.y-0.012,grip.z-0.028];
+ const leftTarget=[foregrip.x-0.006,foregrip.y-0.030,foregrip.z+0.012];
+ const result=[solveHandTarget("R",rightTarget),solveHandTarget("L",leftTarget)];
+ sync();
+ status.textContent="IK first-pass applied · right error "+result[0].error+" m · left error "+result[1].error+" m. Finger curl and palm orientation still require fitting.";
+ window.__VAST_IK_RESULT__=result;
+ return result;
+}
+
 function measureContactSurfaces(){
  scene.updateMatrixWorld(true);
  const sides={R:sampleHandSurfacePointsBySide(objects.arms,"R"),L:sampleHandSurfacePointsBySide(objects.arms,"L")};
@@ -167,7 +215,7 @@ try{
  if(params.get("axes")==="1"){showBoneAxes=true;$("#axes-toggle").textContent="Скрыть оси выбранной кости";showBone()}if(params.get("focus")==="1"&&params.get("bone"))window.__VAST_FOCUS_BONE__(params.get("bone"));
  fields.forEach((a,i)=>$("#bone-"+a).addEventListener("input",()=>{const e=bones.get($("#bone-select").value);if(e){e.delta=fields.map(x=>Number($("#bone-"+x).value)||0);setBoneDelta(e,e.delta);sync()}}));
  const mode=candidateMode?" · candidate mode: AK and asset roots locked; edit armature bones only":"";status.textContent=`Loaded original assets · ${bones.size} named armature bones${mode}. Side labels are name-derived only; verify hand identity visually.`;sync();window.__VAST_READY__=true;
- $("#axes-toggle").onclick=()=>{showBoneAxes=!showBoneAxes;$("#axes-toggle").textContent=showBoneAxes?"Скрыть оси выбранной кости":"Показать оси выбранной кости";showBone();renderer.render(scene,camera)};$("#skin-toggle").onclick=()=>{showSkinInfluence=!showSkinInfluence;$("#skin-toggle").textContent=showSkinInfluence?"Скрыть область влияния кожи":"Показать область влияния кожи";showBone();renderer.render(scene,camera)};$("#frame").onclick=frameScene;$("#frame-arms").onclick=()=>frameAsset("arms");$("#frame-ak").onclick=()=>frameAsset("ak");$("#capture-landmark").onclick=()=>{captureTarget=$("#landmark-target").value;$("#landmark-status").textContent=`Click the ${captureTarget} surface in the 3D view.`;};$("#clear-landmarks").onclick=()=>{for(const k of Object.keys(landmarks))delete landmarks[k];captureTarget=null;$("#landmark-status").textContent="Landmarks cleared.";sync()};renderer.domElement.addEventListener("pointerdown",ev=>{if(!captureTarget)return;const asset=captureTarget.startsWith("ak_")?"ak":"arms";pointer.x=(ev.clientX/innerWidth)*2-1;pointer.y=-(ev.clientY/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(objects[asset],true);if(!hits.length){$("#landmark-status").textContent=`No ${asset} surface hit; choose a visible ${asset} point.`;return;}const hit=hits[0],world=hit.point.clone(),local=objects[asset].worldToLocal(world.clone());landmarks[captureTarget]={asset,mesh:hit.object.name||"",assetLocal:vec(local),world:vec(world),capturedAt:new Date().toISOString()};$("#landmark-status").textContent=`Saved ${captureTarget} on ${hit.object.name||"unnamed mesh"} · local ${JSON.stringify(vec(local))}`;captureTarget=null;sync()});$("#reset").onclick=()=>{for(const n of ["arms","ak"])setRoot(n,DEFAULT[n]);for(const e of bones.values())setBoneDelta(e,[0,0,0]);history.replaceState(null,"",location.pathname);namedView("front");sync()};
+ $("#axes-toggle").onclick=()=>{showBoneAxes=!showBoneAxes;$("#axes-toggle").textContent=showBoneAxes?"Скрыть оси выбранной кости":"Показать оси выбранной кости";showBone();renderer.render(scene,camera)};$("#skin-toggle").onclick=()=>{showSkinInfluence=!showSkinInfluence;$("#skin-toggle").textContent=showSkinInfluence?"Скрыть область влияния кожи":"Показать область влияния кожи";showBone();renderer.render(scene,camera)};$("#frame").onclick=frameScene;$("#auto-fit").onclick=()=>{try{autoFitGrip()}catch(error){status.textContent="IK fit failed: "+error.message;window.__VAST_IK_ERROR__=String(error.stack||error)}};$("#frame-arms").onclick=()=>frameAsset("arms");$("#frame-ak").onclick=()=>frameAsset("ak");$("#capture-landmark").onclick=()=>{captureTarget=$("#landmark-target").value;$("#landmark-status").textContent=`Click the ${captureTarget} surface in the 3D view.`;};$("#clear-landmarks").onclick=()=>{for(const k of Object.keys(landmarks))delete landmarks[k];captureTarget=null;$("#landmark-status").textContent="Landmarks cleared.";sync()};renderer.domElement.addEventListener("pointerdown",ev=>{if(!captureTarget)return;const asset=captureTarget.startsWith("ak_")?"ak":"arms";pointer.x=(ev.clientX/innerWidth)*2-1;pointer.y=-(ev.clientY/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(objects[asset],true);if(!hits.length){$("#landmark-status").textContent=`No ${asset} surface hit; choose a visible ${asset} point.`;return;}const hit=hits[0],world=hit.point.clone(),local=objects[asset].worldToLocal(world.clone());landmarks[captureTarget]={asset,mesh:hit.object.name||"",assetLocal:vec(local),world:vec(world),capturedAt:new Date().toISOString()};$("#landmark-status").textContent=`Saved ${captureTarget} on ${hit.object.name||"unnamed mesh"} · local ${JSON.stringify(vec(local))}`;captureTarget=null;sync()});$("#reset").onclick=()=>{for(const n of ["arms","ak"])setRoot(n,DEFAULT[n]);for(const e of bones.values())setBoneDelta(e,[0,0,0]);history.replaceState(null,"",location.pathname);namedView("front");sync()};
  $("#download-evidence").onclick=()=>{const blob=new Blob([JSON.stringify(collectEvidence(),null,2)+"\\n"],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="vast-grip-diagnostics.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$("#download-evidence").disabled=false;
  $("#download").onclick=()=>{const blob=new Blob([JSON.stringify(poseData(),null,2)+"\n"],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="vast-static-grip-pose.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
  $("#import").onclick=()=>$("#pose-file").click();$("#pose-file").onchange=async ev=>{const file=ev.target.files[0];if(file){const d=safeJson(await file.text());if(d?.schema==="vast-static-grip-pose/v1")applyPose(d);else status.textContent="Import rejected: expected vast-static-grip-pose/v1"}};
