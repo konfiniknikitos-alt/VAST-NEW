@@ -46,7 +46,7 @@ try {
 }
 
 const allowed = (path) =>
-  /^(viewer|scripts|docs|assets\\/generated)\\/[A-Za-z0-9._/-]+$/.test(path) ||
+  /^(viewer|scripts|docs|assets\/generated)\/[A-Za-z0-9._/-]+$/.test(path) ||
   path === "package.json";
 const tools = [
   { type: "function", function: { name: "list_repo_files", description: "List repository paths and sizes.", parameters: { type: "object", properties: { path_prefix: { type: "string" } }, additionalProperties: false } } },
