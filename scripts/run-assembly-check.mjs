@@ -150,7 +150,7 @@ try {
     error: window.__VAST_ERROR__ || null
   }));
   if (selectedFinger.error) throw new Error("Finger influence view failed: " + selectedFinger.error);
-  if (selectedFinger.selected !== "Finger_1_1R_037" || selectedFinger.points < 1 || selectedFinger.chain !== "Finger_1R") {
+  if (selectedFinger.selected !== "Finger_1_1R_037" || selectedFinger.points < 1 || selectedFinger.chain !== "Finger_1_R") {
     throw new Error("Selected-bone skin influence overlay did not produce visible weighted vertices: " + JSON.stringify(selectedFinger));
   }
   await page.screenshot({ path: path.join(output, "finger-1-right-skin-influence.png"), fullPage: true });
