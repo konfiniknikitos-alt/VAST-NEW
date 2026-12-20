@@ -166,7 +166,7 @@ try {
     fingerDiagnostics.push({ bone, ...diagnostic });
     await page.screenshot({ path: path.join(output, "finger-" + (i + 1) + "-right-skin-influence.png"), fullPage: true });
   }
-  await fs.writeFile(path.join(output, "finger-chain-diagnostics.json"), JSON.stringify(fingerDiagnostics, null, 2) + "\\n");
+  await fs.writeFile(path.join(output, "finger-chain-diagnostics.json"), JSON.stringify(fingerDiagnostics, null, 2) + "\n");
   console.log("Assembly viewer loaded both GLBs; captured five separate right-hand finger-chain skin influence views.");
 } finally {
   if (browser) await browser.close();
