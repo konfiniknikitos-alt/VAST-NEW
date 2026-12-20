@@ -56,10 +56,14 @@ try {
     const canvas = `${out}/assembly-${view}-canvas.png`;
     await page.screenshot({ path: screenshot });
     await page.locator("#stage canvas").screenshot({ path: canvas });
-    renders.push({ view, screenshot: await describePNG(screenshot, `${view} full page`), canvas: await describePNG(canvas, `${view} WebGL canvas`) });
+    renders.push({
+      view,
+      screenshot: await describePNG(screenshot, `${view} full page`),
+      canvas: await describePNG(canvas, `${view} Three.js canvas`)
+    });
   }
 
-  // Capture the checked-in JPEG itself through the current viewer's explicit reference mode.
+  // Capture the checked-in JPEG itself through the viewer's explicit reference mode.
   const referencePage = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
   await referencePage.goto(`${base}/viewer/assembly.html?reference=1`, { waitUntil: "load" });
   const decoded = await referencePage.locator("#ref").evaluate(image => ({
@@ -83,7 +87,7 @@ try {
     renders,
     validation: {
       canvasPresent: true, bothRepositoryModelsLoaded: true, meshNodesPresent: true,
-      eachCanvasPNGHasNonUniformRenderedPixels: true, exactRepositoryReferenceDecoded: true, failures
+      eachCanvasPNGHasNonUniformPixels: true, exactRepositoryReferenceDecoded: true, failures
     }
   };
   await fs.writeFile(`${out}/manifest.json`, JSON.stringify(report, null, 2) + "\n");
