@@ -1,0 +1,96 @@
+{
+  "schema": "vast-static-grip-pose/v1",
+  "description": "Static local rotation deltas relative to imported GLB rest quaternions; no animation. This calibration document is not a measured contact pose.",
+  "coordinateConvention": "Three.js/GLTF local bone axes. Bone rotations are XYZ Euler-degree deltas post-multiplied onto each imported rest quaternion. Root rotations are XYZ Euler degrees; translations and bounds retain source GLB units; Y up. Quaternion arrays are [x,y,z,w].",
+  "roots": {
+    "arms": {
+      "position": [
+        -0.45,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1
+    },
+    "ak": {
+      "position": [
+        -0.466269,
+        0.304564,
+        -0.23204
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": 0.1
+    }
+  },
+  "bones": {},
+  "landmarks": {
+    "ak_foregrip": {
+      "asset": "ak",
+      "mesh": "Object_4",
+      "assetLocal": {
+        "x": 0.023207,
+        "y": 9.404135,
+        "z": 1.284749
+      },
+      "world": {
+        "x": -0.46859,
+        "y": 1.244977,
+        "z": -0.360515
+      },
+      "capturedAt": "2026-12-20T14:57:56.575Z"
+    },
+    "ak_pistol_grip": {
+      "asset": "ak",
+      "mesh": "Object_3",
+      "assetLocal": {
+        "x": -0.136772,
+        "y": 9.229909,
+        "z": -1.442518
+      },
+      "world": {
+        "x": -0.452592,
+        "y": 1.227555,
+        "z": -0.087788
+      },
+      "capturedAt": "2026-12-20T14:58:18.371Z"
+    },
+    "left_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {
+        "x": -0.110338,
+        "y": 1.126536,
+        "z": -0.507728
+      },
+      "world": {
+        "x": -0.560338,
+        "y": 1.126536,
+        "z": -0.507728
+      },
+      "capturedAt": "2026-12-20T14:58:51.080Z"
+    },
+    "right_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {
+        "x": 0.107642,
+        "y": 1.160457,
+        "z": -0.553572
+      },
+      "world": {
+        "x": -0.342358,
+        "y": 1.160457,
+        "z": -0.553572
+      },
+      "capturedAt": "2026-12-20T14:59:08.039Z"
+    }
+  }
+}
