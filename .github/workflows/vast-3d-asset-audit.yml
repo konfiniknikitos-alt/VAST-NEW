@@ -1,6 +1,29 @@
 name: VAST-NEW 3D asset audit
 
 on:
+  # Run automatically for changes that can affect the 3D viewer or source assets.
+  push:
+    branches:
+      - main
+    paths:
+      - "assets/models/**"
+      - "assets/textures/**"
+      - "viewer/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/vast-3d-asset-audit.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "assets/models/**"
+      - "assets/textures/**"
+      - "viewer/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/vast-3d-asset-audit.yml"
   workflow_dispatch:
 
 permissions:
