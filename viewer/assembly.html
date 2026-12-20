@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAST-NEW assembly workbench</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}#stage{position:absolute;inset:0}canvas{display:block;width:100%;height:100%}#status{position:fixed;left:12px;top:10px;z-index:2;padding:8px 12px;background:#111d;border-radius:6px;max-width:75vw}#panel{position:fixed;right:10px;top:10px;bottom:10px;width:350px;max-width:42vw;overflow:auto;z-index:2;background:#111e;padding:12px;border-radius:8px}h1{font-size:16px;margin:0 0 8px}h2{font-size:13px;margin:14px 0 5px;color:#9ed4ff}label{display:block;margin:6px 0 2px;color:#c7d1dc}input,select,button{font:inherit;color:#eef;background:#29313c;border:1px solid #536170;border-radius:4px;padding:5px}input[type=number]{width:74px}button{cursor:pointer;margin:3px 2px 3px 0}button:hover{background:#405064}.row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.axis{display:inline-flex;gap:4px;align-items:center;margin:2px}.small{font-size:11px;color:#b6c0ca;line-height:1.4}#bones{max-height:140px;width:100%}#message{white-space:pre-wrap;color:#ffd28a}.warn{color:#ffd28a}a{color:#9ed4ff}
+</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body><div id="stage"></div><div id="status">Loading original models…</div>
+<aside id="panel"><h1>AK / arms assembly workbench</h1><div class="small">Transforms are editable in this isolated viewer; source GLBs are never modified. No grip pose is preclaimed. Export JSON to preserve a verified setup.</div>
+<h2>Camera</h2><div class="row"><button data-view="reference">Reference composition</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="left">Left</button><button data-view="right">Right</button><button data-view="top">Top</button><button data-view="threequarter">3/4</button><button id="fit">Fit</button></div>
+<h2>Model transforms (world)</h2><label>Model <select id="model"><option value="ak">AK</option><option value="arms">Arms</option></select></label><div id="model-fields"></div>
+<h2>Bone local rotation</h2><label>Bone <select id="bones" size="5"></select></label><div id="bone-fields"></div><div class="row"><button id="reset-bone">Reset selected bone</button><button id="reset-all">Reset all to source</button></div>
+<h2>Pose file</h2><div class="row"><button id="export">Export JSON</button><label>Import JSON <input id="import" type="file" accept="application/json,.json"></label></div>
+<h2>Inspection</h2><div class="row"><button id="inspect">Download hierarchy / transforms JSON</button></div><div id="message" class="small"></div>
+</aside><script type="module" src="/viewer/assembly.js"></script></body></html>
