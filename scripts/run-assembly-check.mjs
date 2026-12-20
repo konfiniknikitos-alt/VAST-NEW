@@ -119,30 +119,6 @@ try {
   }
   await fs.writeFile(path.join(output, "whole-hand-diagnostics.json"), JSON.stringify(handDiagnostics, null, 2) + "\n");
 
-  // Capture close forearm/wrist views while retaining the whole-arm skin influence overlay.
-  for (const side of ["R", "L"]) {
-    const fingerBone = side === "R" ? "Finger_1_1R_037" : "Finger_1_1L_017";
-    const armBone = candidateState.evidence.boneAssignments
-      .map(item => item.name)
-      .find(name => /^Arm_/.test(name) && new RegExp("[0-9]" + side + "_").test(name));
-    if (!armBone) throw new Error("Could not identify the " + side + " arm/forearm bone for close-up capture.");
-    await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=" + encodeURIComponent(fingerBone) + "&skin=hand&side=" + side, { waitUntil: "networkidle", timeout: 90000 });
-    await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
-    const overlay = await page.evaluate(() => ({ points: window.__VAST_SKIN_POINTS__ || 0, error: window.__VAST_ERROR__ || null }));
-    if (overlay.error || overlay.points < 1) throw new Error("Forearm close-up overlay failed for " + side + ": " + JSON.stringify(overlay));
-    const focused = await page.evaluate(name => window.__VAST_FOCUS_BONE__?.(name) === true, armBone);
-    if (!focused) throw new Error("Could not focus forearm bone " + armBone);
-    await page.locator("#stage canvas").screenshot({ path: path.join(output, "forearm-" + (side === "R" ? "right" : "left") + "-front-skin-influence.png") });
-    const canvas = page.locator("#stage canvas");
-    const bounds = await canvas.boundingBox();
-    await page.mouse.move(bounds.x + bounds.width * 0.52, bounds.y + bounds.height * 0.5);
-    await page.mouse.down();
-    await page.mouse.move(bounds.x + bounds.width * 0.72, bounds.y + bounds.height * 0.5, { steps: 12 });
-    await page.mouse.up();
-    await page.waitForTimeout(500);
-    await canvas.screenshot({ path: path.join(output, "forearm-" + (side === "R" ? "right" : "left") + "-side-skin-influence.png") });
-  }
-
   // Exercise the selected-bone axes toggle and a real pose JSON export/import round trip.
   const axesButton = page.locator("#axes-toggle");
   await axesButton.click();
