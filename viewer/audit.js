@@ -30,7 +30,7 @@ function inspect(root, clips, box) {
   let meshes=0,skinnedMeshes=0,vertices=0,triangles=0;
   const bones=[],materials=new Set(),nodes=[];
   root.traverse(o=>{
-    nodes.push({name:o.name||"",type:o.type});
+    nodes.push({name:o.name||"",type:o.type,parent:o.parent?.name||null,position:o.position.toArray().map(v=>+v.toFixed(6)),quaternionXYWZ:o.quaternion.toArray().map(v=>+v.toFixed(6)),scale:o.scale.toArray().map(v=>+v.toFixed(6)),...(o.isSkinnedMesh?{bindMode:o.bindMode,bindMatrix:o.bindMatrix.toArray().map(v=>+v.toFixed(6)),bindMatrixInverse:o.bindMatrixInverse.toArray().map(v=>+v.toFixed(6))}:{})});
     if(o.isMesh){meshes++;const p=o.geometry?.getAttribute("position");if(p)vertices+=p.count;
       const idx=o.geometry?.index;triangles+=idx?idx.count/3:(p?p.count/3:0);
       for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)materials.add(m.name||m.type);
