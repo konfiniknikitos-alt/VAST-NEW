@@ -30,7 +30,7 @@ function populateBoneSelect(){const group=$("#bone-group").value||"All",select=$
 function clearSkinInfluencePoints(){if(skinInfluencePoints){scene.remove(skinInfluencePoints);skinInfluencePoints.geometry.dispose();skinInfluencePoints.material.dispose();skinInfluencePoints=null}}
 function buildSkinInfluencePoints(boneName){
  clearSkinInfluencePoints();window.__VAST_SKIN_POINTS__=0;window.__VAST_SKIN_BONES__=[];window.__VAST_SKIN_SAMPLES__={originalVertices:0,surfaceSamples:0,perMesh:[]};if(!showSkinInfluence)return;
- const match=boneName.match(/^(Finger_\d+)_.*([LR])_\d+$/),chainPrefix=match?match[1]+"_":boneName,side=params.get("side")||match?.[2]||null,skinMode=params.get("skin"),worldPoints=[],sampleThreshold=.08,subdivisions=3;
+ const match=boneName.match(/^(Finger_\d+)_.*([LR])_\d+$/),chainPrefix=match?match[1]+"_":boneName,side=params.get("side")||match?.[2]||null,skinMode=params.get("skin"),worldPoints=[],sampleThreshold=.08,subdivisions=4;
  objects.arms.traverse(mesh=>{
   if(!mesh.isSkinnedMesh||!mesh.skeleton)return;
   const boneIndices=new Set();mesh.skeleton.bones.forEach((b,index)=>{
