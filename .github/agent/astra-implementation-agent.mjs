@@ -149,7 +149,7 @@ for (let round = 0; round < MAX_ROUNDS; round++) {
 }
 if (!finalText) throw new Error("Astra reached the tool-call limit without a final report.");
 await fs.mkdir("agent-output", { recursive: true });
-await fs.writeFile("agent-output/astra-report.md", `# Astra implementation report — Issue #${ISSUE_NUMBER}\n\n${finalText}\n`, "utf8");
+await fs.writeFile("agent-output/astra-report.md", `# Astra implementation report — Issue #${ISSUE_NUMBER}\n\n${finalText}\n\n## Token usage\n- Prompt tokens: ${totalPromptTokens || "not reported by provider"}\n- Completion tokens: ${totalCompletionTokens || "not reported by provider"}\n- Accounted/estimated total: ${totalEstimatedTokens}\n- Maximum budget: ${MAX_TOTAL_TOKENS}\n- Maximum tool rounds: ${MAX_ROUNDS}\n`, "utf8");
 
 const prs = await gh("pulls?state=open&per_page=100");
 if (!prs.some(pr => pr.head.ref === branch)) {
