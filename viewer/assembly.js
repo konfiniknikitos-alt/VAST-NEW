@@ -90,19 +90,44 @@ function sampleSurfacePoints(root,{skinnedOnly=false,meshName=null,maxSamples=50
  });
  return points;
 }
+function sampleHandSurfacePointsBySide(root,side,{meshName="Object_8",maxSamples=6000,threshold=.2}={}){
+ const points=[],sideIndices=new Set();
+ root.traverse(mesh=>{
+  if(!mesh.isSkinnedMesh||!mesh.skeleton||(meshName&&mesh.name!==meshName))return;
+  mesh.skeleton.bones.forEach((bone,index)=>{const match=bone.name.match(/([LR])_\d+$/);if(match?.[1]===side)sideIndices.add(index)});
+  if(!sideIndices.size)return;
+  const pos=mesh.geometry.getAttribute("position"),idx=mesh.geometry.index,skinIndex=mesh.geometry.getAttribute("skinIndex"),skinWeight=mesh.geometry.getAttribute("skinWeight");
+  if(!pos||!skinIndex||!skinWeight)return;
+  const triCount=idx?Math.floor(idx.count/3):Math.floor(pos.count/3),stride=Math.max(1,Math.ceil(triCount/(maxSamples/4))),p=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],weights=[0,0,0],at=n=>idx?idx.getX(n):n;
+  mesh.updateWorldMatrix(true,false);
+  for(let tri=0;tri<triCount;tri+=stride){
+   for(let j=0;j<3;j++){
+    const vi=at(tri*3+j);p[j].fromBufferAttribute(pos,vi);mesh.applyBoneTransform(vi,p[j]);mesh.localToWorld(p[j]);
+    let w=0;for(let k=0;k<4;k++)if(sideIndices.has(skinIndex.getComponent(vi,k)))w+=skinWeight.getComponent(vi,k);weights[j]=w;
+   }
+   for(let i=0;i<=8;i++)for(let j=0;j<=8-i;j++){
+    const k=8-i-j,u=i/8,v=j/8,w=k/8,sideWeight=weights[0]*u+weights[1]*v+weights[2]*w;
+    if(sideWeight<threshold)continue;
+    points.push(p[0].clone().multiplyScalar(u).addScaledVector(p[1],v).addScaledVector(p[2],w));
+   }
+  }
+ });
+ return points;
+}
 function nearestSurfaceSummary(targetPoints,handPoints,cellSize=.012){
  const grid=new Map(),key=(x,y,z)=>x+","+y+","+z;
  for(let i=0;i<handPoints.length;i++){const p=handPoints[i],k=key(Math.floor(p.x/cellSize),Math.floor(p.y/cellSize),Math.floor(p.z/cellSize));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)}
- const nearest=[],d2=new THREE.Vector3();
+ const nearest=[],maxRadius=64;
  for(let i=0;i<targetPoints.length;i++){
   const p=targetPoints[i],cx=Math.floor(p.x/cellSize),cy=Math.floor(p.y/cellSize),cz=Math.floor(p.z/cellSize);let best=Infinity,bestIndex=-1;
-  for(let r=0;r<=12;r++){
+  for(let r=0;r<=maxRadius;r++){
    for(let x=-r;x<=r;x++)for(let y=-r;y<=r;y++)for(let z=-r;z<=r;z++){
     if(r&&Math.max(Math.abs(x),Math.abs(y),Math.abs(z))!==r)continue;
     const ids=grid.get(key(cx+x,cy+y,cz+z));if(!ids)continue;
     for(const id of ids){const q=handPoints[id],dx=p.x-q.x,dy=p.y-q.y,dz=p.z-q.z,v=dx*dx+dy*dy+dz*dz;if(v<best){best=v;bestIndex=id}}
    }
-   if(bestIndex>=0&&Math.sqrt(best)<=(r+1)*cellSize)break;
+   // Any unvisited cell is at least r cells away along one axis.
+   if(bestIndex>=0&&Math.sqrt(best)<=r*cellSize)break;
   }
   if(bestIndex>=0)nearest.push({distance:fmt(Math.sqrt(best)),akPoint:vec(p),handPoint:vec(handPoints[bestIndex])});
  }
@@ -112,10 +137,13 @@ function nearestSurfaceSummary(targetPoints,handPoints,cellSize=.012){
 }
 function measureContactSurfaces(){
  scene.updateMatrixWorld(true);
- const hand=sampleSurfacePoints(objects.arms,{skinnedOnly:true,meshName:"Object_8",maxSamples:6000});
+ const sides={R:sampleHandSurfacePointsBySide(objects.arms,"R"),L:sampleHandSurfacePointsBySide(objects.arms,"L")};
  const meshes=[];
- objects.ak.traverse(mesh=>{if(mesh.isMesh){const ak=sampleSurfacePoints(mesh,{maxSamples:6000});meshes.push({mesh:mesh.name||"",akSampleCount:ak.length,...nearestSurfaceSummary(ak,hand)})}});
- return{method:"triangle centroid + edge-midpoint samples; nearest-neighbor spatial grid; world-space Euclidean distance",handMesh:"Object_8",handSampleCount:hand.length,akMeshes:meshes,warning:"Approximate sampled-surface distances, not exact continuous triangle-to-triangle distances; no pose rotations are inferred."};
+ objects.ak.traverse(mesh=>{if(mesh.isMesh){
+  const ak=sampleSurfacePoints(mesh,{maxSamples:6000});
+  meshes.push({mesh:mesh.name||"",akSampleCount:ak.length,byHandSide:Object.fromEntries(Object.entries(sides).map(([side,hand])=>[side,{handSampleCount:hand.length,...nearestSurfaceSummary(ak,hand)}]))});
+ }});
+ return{method:"triangle centroid/edge samples for AK; side-weighted barycentric samples on deformed Object_8; expanding spatial-grid nearest-neighbor search with distance-bound termination",handMesh:"Object_8",handSampleCounts:Object.fromEntries(Object.entries(sides).map(([side,points])=>[side,points.length])),akMeshes:meshes,warning:"Approximate sampled-surface distances, not exact continuous triangle-to-triangle distances. Side attribution uses interpolated skin weights; it identifies mesh influence, not anatomical finger labels."};
 }
 function collectEvidence(){scene.updateMatrixWorld(true);const pose=poseData();return{...pose,capturedAt:new Date().toISOString(),limitations:"Transforms and bounds do not prove contact. No measured landmark/contact fit has been established.",assets:Object.fromEntries(["arms","ak"].map(n=>[n,{source:ASSETS[n],nativeBounds:meta[n].nativeBounds,originalRootTransform:meta[n].originalRootTransform,worldBounds:boundsOf(objects[n]),meshCount:meta[n].meshCount,skinnedMeshCount:meta[n].skinnedMeshCount,vertexCount:meta[n].vertexCount,boneNames:meta[n].boneNames,hierarchy:meta[n].hierarchy,skinInfo:meta[n].skinInfo,skinInfluenceEvidence:skinInfluenceEvidence(objects[n]),meshEvidence:(()=>{const out=[];objects[n].traverse(o=>{if(o.isMesh){o.updateWorldMatrix(true,false);const local=o.geometry?.boundingBox|| (o.geometry?.computeBoundingBox(),o.geometry?.boundingBox);out.push({name:o.name||"",type:o.type,skinned:!!o.isSkinnedMesh,worldBounds:boundsOf(o),geometryBounds:local?{min:vec(local.min),max:vec(local.max),size:vec(local.getSize(new THREE.Vector3())),center:vec(local.getCenter(new THREE.Vector3()))}:null,worldPosition:vec(o.getWorldPosition(new THREE.Vector3())),worldQuaternionXYWZ:o.getWorldQuaternion(new THREE.Quaternion()).toArray().map(fmt)})}});return out})(),animations:meta[n].animations}])),boneAssignments:[...bones.values()].map(e=>({name:e.bone.name,group:groupFor(e.bone),parent:e.bone.parent?.name||null,restLocalPosition:vec(e.bone.position),restLocalQuaternionXYWZ:e.rest.toArray().map(fmt),worldPosition:vec(e.bone.getWorldPosition(new THREE.Vector3())),worldQuaternionXYWZ:e.bone.getWorldQuaternion(new THREE.Quaternion()).toArray().map(fmt),restLocalAxesXYZ:[[1,0,0],[0,1,0],[0,0,1]].map(v=>vec(new THREE.Vector3(...v).applyQuaternion(e.rest))),worldAxesXYZ:[[1,0,0],[0,1,0],[0,0,1]].map(v=>vec(new THREE.Vector3(...v).applyQuaternion(e.bone.getWorldQuaternion(new THREE.Quaternion()))))}))}}
 function updateLandmarkList(){const list=$("#landmark-list");if(!list)return;const labels={ak_foregrip:"AK · цевьё",ak_pistol_grip:"AK · пистолетная рукоятка",left_palm:"Левая ладонь",right_palm:"Правая ладонь"};list.replaceChildren(...Object.entries(labels).map(([key,label])=>{const item=document.createElement("li");const point=landmarks[key];item.textContent=point?label+" — сохранена ("+point.mesh+")":label+" — не отмечена";item.style.color=point?"#8fe0ae":"#aeb8c4";return item}))}
