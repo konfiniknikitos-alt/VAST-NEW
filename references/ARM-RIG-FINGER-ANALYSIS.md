@@ -12,19 +12,26 @@ Evidence source: `landmark-fit-candidate-evidence.json` captured by the browser 
 - The four non-`Finger_1` chains each contain three articulated segments; `Finger_1` contains four named segments in this rig.
 - The skin-weight report records which vertices each bone influences and a geometry-local weighted centroid. These are measurements of the existing skinning, not new geometry or inferred contact points.
 
-## Provisional anatomical mapping (not author-verified)
+## Anatomical mapping: confidence limits
 
-Spatial layout of the finger roots and their descendants suggests:
+The skin-weight evidence supports one stronger inference and leaves the other four chains unresolved:
 
-| Rig chain | Provisional interpretation | Evidence / confidence |
+| Rig chain | Current interpretation | Evidence |
 |---|---|---|
-| `Finger_1` | Thumb | Root is offset from the four parallel finger roots and follows a distinct path; likely, not confirmed by source metadata. |
-| `Finger_2` | Index | Of the four parallel roots, it occupies one outer edge in the palm layout; provisional. |
-| `Finger_3` | Middle | Occupies an intermediate position among the four parallel roots; provisional. |
-| `Finger_4` | Ring | Occupies the next position in the four-finger row; provisional. |
-| `Finger_5` | Little finger | Occupies the opposite outer edge of the four-finger row; provisional. |
+| `Finger_1` | Likely thumb | Its root is attached to `Hand_1`, has four segments, and its weighted skin centroid is spatially offset from the row formed by chains 2–5. This is strong structural evidence, but not explicit author metadata. |
+| `Finger_2` | One of four fingers; exact identity unknown | Three segments; part of the four-chain row. |
+| `Finger_3` | One of four fingers; exact identity unknown | Three segments; part of the four-chain row. |
+| `Finger_4` | One of four fingers; exact identity unknown | Three segments; part of the four-chain row. |
+| `Finger_5` | One of four fingers; exact identity unknown | Three segments; part of the four-chain row. |
 
-Do not treat these labels as ground truth. The asset does not provide explicit anatomical metadata for the numbered chains. The mapping should be visually checked against close-up views of both hands before any grip pose is authored.
+For the right hand, the measured weighted skin centroids of the first bone in each chain are:
+- `Finger_2_1R_034`: (0.857706, 1.262276, -0.322884)
+- `Finger_3_1R_031`: (0.880565, 1.262499, -0.304674)
+- `Finger_4_1R_025`: (0.892296, 1.262287, -0.279530)
+- `Finger_5_1R_028`: (0.894218, 1.261251, -0.250630)
+- `Finger_1_1R_037`: (0.798585, 1.260813, -0.287883)
+
+These are weighted centroids of vertices influenced by each bone, not anatomical joint centers or contact points. They establish the four-chain row and the spatially distinct Finger_1 chain, but do not alone establish which of chains 2–5 is index, middle, ring, or little finger. The source GLB has no explicit anatomical metadata. Do not assign those four labels until the chain positions have been visually correlated with the palm and thumb in a hand close-up.
 
 ## Rig structure
 
@@ -36,7 +43,7 @@ Do not treat these labels as ground truth. The asset does not provide explicit a
 
 ## Next fitting sequence
 
-1. Confirm the provisional finger mapping from close-up hand views.
+1. Confirm the likely-thumb inference and identify the four remaining fingers from close-up hand views.
 2. Check wrist/palm orientation against the pistol grip before rotating individual fingers.
 3. Fit the right hand around the pistol grip and keep the index chain clear of the trigger geometry.
 4. Fit the left palm below/around the handguard, then curl the fingers and place the thumb opposite.
