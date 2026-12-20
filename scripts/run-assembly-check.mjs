@@ -151,7 +151,7 @@ try {
   const fingerDiagnostics = [];
   for (let i = 0; i < fingerRoots.length; i++) {
     const bone = fingerRoots[i];
-    await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=" + encodeURIComponent(bone) + "&skin=1", { waitUntil: "networkidle", timeout: 90000 });
+    await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=" + encodeURIComponent(bone) + "&skin=bone", { waitUntil: "networkidle", timeout: 90000 });
     await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
     const diagnostic = await page.evaluate(() => ({
       selected: document.querySelector("#bone-select")?.value,
@@ -163,7 +163,9 @@ try {
     if (diagnostic.selected !== bone || diagnostic.points < 1 || !diagnostic.chain) {
       throw new Error("Selected finger chain did not produce weighted vertices: " + JSON.stringify(diagnostic));
     }
-    fingerDiagnostics.push({ bone, ...diagnostic });
+    const focused = await page.evaluate(name => window.__VAST_FOCUS_BONE__?.(name) === true, bone);
+    if (!focused) throw new Error("Could not focus selected finger bone: " + bone);
+    fingerDiagnostics.push({ bone, ...diagnostic, mode: "selected-bone-only", focused });
     await page.screenshot({ path: path.join(output, "finger-" + (i + 1) + "-right-skin-influence.png"), fullPage: true });
   }
   await fs.writeFile(path.join(output, "finger-chain-diagnostics.json"), JSON.stringify(fingerDiagnostics, null, 2) + "\n");
