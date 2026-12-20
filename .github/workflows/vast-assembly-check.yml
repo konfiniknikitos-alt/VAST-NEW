@@ -1,5 +1,6 @@
 name: VAST-NEW assembly browser check
 # Enabled on the default branch; PR updates run the real browser capture.
+# No npm cache is configured because this repository intentionally has no lockfile.
 
 on:
   pull_request:
