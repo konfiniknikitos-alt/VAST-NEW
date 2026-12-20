@@ -2,6 +2,6 @@
   "name": "vast-new-asset-audit",
   "private": true,
   "type": "module",
-  "scripts": { "audit:3d": "node scripts/run-3d-audit.mjs" },
+  "scripts": { "audit:3d": "node scripts/run-3d-audit.mjs", "check:assembly": "node scripts/run-assembly-check.mjs" },
   "dependencies": { "playwright": "1.57.0", "three": "0.182.0" }
 }
