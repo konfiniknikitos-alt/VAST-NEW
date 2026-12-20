@@ -1,0 +1,25 @@
+name: Astra agent syntax check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/agent/astra-implementation-agent.mjs"
+      - ".github/workflows/astra-agent-syntax-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Astra agent syntax
+        run: node --check .github/agent/astra-implementation-agent.mjs

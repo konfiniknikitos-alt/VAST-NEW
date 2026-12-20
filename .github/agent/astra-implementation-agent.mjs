@@ -24,15 +24,46 @@ async function gh(path, options = {}) {
   if (!response.ok) throw new Error(`GitHub API ${response.status}: ${raw.slice(0, 1200)}`);
   return raw ? JSON.parse(raw) : {};
 }
+const MAX_ROUNDS = 12;
+const MAX_TOTAL_TOKENS = 250_000;
+const MAX_COMPLETION_TOKENS = 4_096;
+const MAX_READ_CHARS = 24_000;
+const MAX_TOOL_RESULT_CHARS = 12_000;
+let totalPromptTokens = 0;
+let totalCompletionTokens = 0;
+let totalEstimatedTokens = 0;
+
 async function model(messages, tools) {
+  // Estimate the full next request before sending it. Reserve the maximum response
+  // allowance so a single request cannot overshoot the run budget unnoticed.
+  const estimatedPrompt = Math.ceil(JSON.stringify({ messages, tools }).length / 3);
+  const projectedTotal = totalEstimatedTokens + estimatedPrompt + MAX_COMPLETION_TOKENS;
+  if (projectedTotal > MAX_TOTAL_TOKENS) {
+    throw new Error(`Preflight token budget stop: projected ${projectedTotal} > ${MAX_TOTAL_TOKENS}; request was not sent.`);
+  }
   const response = await fetch(MODEL_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "gpt-6.3-astra", messages, tools, tool_choice: "auto" })
+    body: JSON.stringify({
+      model: "gpt-6.3-astra",
+      messages,
+      tools,
+      tool_choice: "auto",
+      max_tokens: MAX_COMPLETION_TOKENS
+    })
   });
   const raw = await response.text();
   if (!response.ok) throw new Error(`TylerTokens HTTP ${response.status}: ${raw.slice(0, 1000)}`);
-  return JSON.parse(raw).choices?.[0]?.message;
+  const data = JSON.parse(raw);
+  const usage = data.usage || {};
+  const prompt = Number(usage.prompt_tokens) || 0;
+  const completion = Number(usage.completion_tokens) || 0;
+  totalPromptTokens += prompt;
+  totalCompletionTokens += completion;
+  const accounted = prompt + completion || estimatedPrompt + MAX_COMPLETION_TOKENS;
+  totalEstimatedTokens += accounted;
+  console.log(`TOKEN_USAGE prompt=${prompt || "estimated:" + estimatedPrompt} completion=${completion || "estimated ceiling:" + MAX_COMPLETION_TOKENS} total=${totalEstimatedTokens}`);
+  return { message: data.choices?.[0]?.message, usage };
 }
 
 const issue = await gh(`issues/${ISSUE_NUMBER}`);
@@ -58,7 +89,7 @@ async function runTool(name, args) {
   if (name === "list_repo_files") {
     const tree = await gh(`git/trees/${branch}?recursive=1`);
     if (tree.truncated) throw new Error("Repository tree response was truncated.");
-    return tree.tree.filter(x => x.type === "blob" && x.path.startsWith(args.path_prefix || "")).map(x => ({ path: x.path, size: x.size ?? null }));
+    return tree.tree.filter(x => x.type === "blob" && x.path.startsWith(args.path_prefix || "")).slice(0, 160).map(x => ({ path: x.path, size: x.size ?? null }));
   }
   if (name === "read_repo_file") {
     const path = String(args.path || "");
@@ -67,7 +98,8 @@ async function runTool(name, args) {
     if (file.type !== "file" || file.encoding !== "base64") throw new Error("Not a regular text file.");
     const bytes = Buffer.from(file.content, "base64");
     if (bytes.length > 150_000 || bytes.includes(0)) throw new Error("Binary or oversized file blocked.");
-    return { path, content: bytes.toString("utf8"), sha: file.sha };
+    const text = bytes.toString("utf8");
+    return { path, content: text.length > MAX_READ_CHARS ? text.slice(0, MAX_READ_CHARS) + "\\n[TRUNCATED: read a narrower section]" : text, sha: file.sha };
   }
   if (name === "write_repo_file") {
     const path = String(args.path || "");
@@ -97,25 +129,39 @@ async function runTool(name, args) {
 
 const system = `Ты — инженерный агент VAST-NEW. Выполни задачу из GitHub Issue. Ты можешь читать файлы и создавать/обновлять текстовые файлы только в allowlist. Работаешь в отдельной ветке, не в main. Запрещено менять .github/, workflow, секреты, исходные GLB/JPEG/MOV и удалять файлы. Не выдавай бинарные файлы за просмотренные. Перед правками изучи текущую структуру и существующий код, не дублируй функциональность. Сохраняй исходные модели. Реализуй конкретную задачу настолько полно, насколько возможно, добавь документацию/проверяемые тесты, если это уместно. Не выдумывай результаты тестов — CI выполнит их после PR. В конце дай краткий отчёт: изменения, важные решения, ограничения, как проверить.`;
 const messages = [{ role: "system", content: system }, { role: "user", content: TASK }];
+const compactCycles = [];
 let finalText = "";
-for (let round = 0; round < 36; round++) {
-  console.log(`Astra tool round ${round + 1}/36`);
-  const message = await model(messages, tools);
+for (let round = 0; round < MAX_ROUNDS; round++) {
+  console.log(`Astra tool round ${round + 1}/${MAX_ROUNDS}; cumulative tokens ${totalEstimatedTokens}`);
+  const response = await model(messages, tools);
+  const message = response.message;
   if (!message) throw new Error("Model returned no message.");
   messages.push(message);
   const calls = message.tool_calls || [];
   if (!calls.length) { finalText = message.content || ""; break; }
+  const cycle = [message];
   for (const call of calls) {
     console.log(`Astra tool: ${call.function.name}`);
     let result;
     try { result = await runTool(call.function.name, JSON.parse(call.function.arguments || "{}")); }
     catch (error) { result = { error: String(error.message || error) }; }
-    messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
+    let serialized = JSON.stringify(result);
+    if (serialized.length > MAX_TOOL_RESULT_CHARS) {
+      serialized = serialized.slice(0, MAX_TOOL_RESULT_CHARS) + '" [TRUNCATED_TOOL_RESULT]"';
+    }
+    const toolMessage = { role: "tool", tool_call_id: call.id, content: serialized };
+    messages.push(toolMessage);
+    cycle.push(toolMessage);
   }
+  compactCycles.push(cycle);
+  // Keep the task plus only the three latest complete tool cycles. This prevents
+  // resending the full transcript on every round while preserving valid tool-call pairs.
+  const recent = compactCycles.slice(-3).flat();
+  messages.splice(2, messages.length - 2, ...recent);
 }
 if (!finalText) throw new Error("Astra reached the tool-call limit without a final report.");
 await fs.mkdir("agent-output", { recursive: true });
-await fs.writeFile("agent-output/astra-report.md", `# Astra implementation report — Issue #${ISSUE_NUMBER}\n\n${finalText}\n`, "utf8");
+await fs.writeFile("agent-output/astra-report.md", `# Astra implementation report — Issue #${ISSUE_NUMBER}\n\n${finalText}\n\n## Token usage\n- Prompt tokens: ${totalPromptTokens || "not reported by provider"}\n- Completion tokens: ${totalCompletionTokens || "not reported by provider"}\n- Accounted/estimated total: ${totalEstimatedTokens}\n- Maximum budget: ${MAX_TOTAL_TOKENS}\n- Maximum tool rounds: ${MAX_ROUNDS}\n`, "utf8");
 
 const prs = await gh("pulls?state=open&per_page=100");
 if (!prs.some(pr => pr.head.ref === branch)) {
