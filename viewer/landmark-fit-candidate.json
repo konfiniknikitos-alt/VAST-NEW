@@ -1,0 +1,103 @@
+{
+  "schema": "vast-static-grip-pose/v1",
+  "description": "Measured two-landmark rigid alignment baseline. This is not a finished grip and contains no finger articulation.",
+  "coordinateConvention": "Three.js/GLTF local bone axes. Root rotations are XYZ Euler degrees; translations use source GLB units; Y up. Bone rotations are local XYZ Euler-degree deltas relative to imported rest quaternions.",
+  "roots": {
+    "arms": {
+      "position": [
+        -0.883958,
+        0.09504,
+        -0.552082
+      ],
+      "rotation": [
+        159.609823,
+        -80.798791,
+        146.607011
+      ],
+      "scale": 1
+    },
+    "ak": {
+      "position": [
+        -0.466269,
+        0.304564,
+        -0.23204
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": 0.1
+    }
+  },
+  "bones": {},
+  "landmarks": {
+    "ak_foregrip": {
+      "asset": "ak",
+      "mesh": "Object_4",
+      "assetLocal": {
+        "x": 0.023207,
+        "y": 9.404135,
+        "z": 1.284749
+      },
+      "world": {
+        "x": -0.46859,
+        "y": 1.244977,
+        "z": -0.360515
+      }
+    },
+    "ak_pistol_grip": {
+      "asset": "ak",
+      "mesh": "Object_3",
+      "assetLocal": {
+        "x": -0.136772,
+        "y": 9.229909,
+        "z": -1.442518
+      },
+      "world": {
+        "x": -0.452592,
+        "y": 1.227555,
+        "z": -0.087788
+      }
+    },
+    "left_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {
+        "x": -0.110338,
+        "y": 1.126536,
+        "z": -0.507728
+      },
+      "world": {
+        "x": -0.560338,
+        "y": 1.126536,
+        "z": -0.507728
+      }
+    },
+    "right_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {
+        "x": 0.107642,
+        "y": 1.160457,
+        "z": -0.553572
+      },
+      "world": {
+        "x": -0.342358,
+        "y": 1.160457,
+        "z": -0.553572
+      }
+    }
+  },
+  "alignmentFit": {
+    "method": "Rigid two-point alignment (rotation + translation; no scale change).",
+    "mapping": {
+      "left_palm": "ak_foregrip",
+      "right_palm": "ak_pistol_grip"
+    },
+    "sourcePalmSeparation": 0.225316637,
+    "targetWeaponPointSeparation": 0.273750761,
+    "residualPerPoint": 0.024217,
+    "note": "The two source palm landmarks are 24.217 mm closer together than the two AK landmarks. The rigid fit centers the mismatch equally at both points. This is a geometric starting transform only; wrist/finger articulation, mesh contact and first-person visual match are not yet validated."
+  }
+}
