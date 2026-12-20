@@ -33,6 +33,36 @@ let totalPromptTokens = 0;
 let totalCompletionTokens = 0;
 let totalEstimatedTokens = 0;
 
+const MIN_REQUEST_INTERVAL_MS = 4_000; // 15 requests/minute maximum per runner
+const MAX_MODEL_RETRIES = 3;
+const BASE_RETRY_DELAY_MS = 15_000;
+const MAX_RETRY_DELAY_MS = 120_000;
+let lastModelRequestAt = 0;
+
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function paceModelRequest() {
+  const wait = MIN_REQUEST_INTERVAL_MS - (Date.now() - lastModelRequestAt);
+  if (wait > 0) await sleep(wait);
+  lastModelRequestAt = Date.now();
+}
+
+function retryDelay(response, attempt) {
+  const retryAfter = response.headers.get("retry-after");
+  let serverDelay = 0;
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) serverDelay = Math.max(0, seconds * 1000);
+    else {
+      const date = Date.parse(retryAfter);
+      if (Number.isFinite(date)) serverDelay = Math.max(0, date - Date.now());
+    }
+  }
+  const exponential = BASE_RETRY_DELAY_MS * (2 ** attempt);
+  const jitter = Math.floor(Math.random() * 2_000);
+  return Math.min(MAX_RETRY_DELAY_MS, Math.max(serverDelay, exponential) + jitter);
+}
+
 async function model(messages, tools) {
   // Estimate the full next request before sending it. Reserve the maximum response
   // allowance so a single request cannot overshoot the run budget unnoticed.
@@ -41,31 +71,55 @@ async function model(messages, tools) {
   if (projectedTotal > MAX_TOTAL_TOKENS) {
     throw new Error(`Preflight token budget stop: projected ${projectedTotal} > ${MAX_TOTAL_TOKENS}; request was not sent.`);
   }
-  const response = await fetch(MODEL_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "gpt-6.3-astra",
-      messages,
-      tools,
-      tool_choice: "auto",
-      max_tokens: MAX_COMPLETION_TOKENS
-    })
-  });
-  const raw = await response.text();
-  if (!response.ok) throw new Error(`TylerTokens HTTP ${response.status}: ${raw.slice(0, 1000)}`);
-  const data = JSON.parse(raw);
-  const usage = data.usage || {};
-  const prompt = Number(usage.prompt_tokens) || 0;
-  const completion = Number(usage.completion_tokens) || 0;
-  totalPromptTokens += prompt;
-  totalCompletionTokens += completion;
-  const accounted = prompt + completion || estimatedPrompt + MAX_COMPLETION_TOKENS;
-  totalEstimatedTokens += accounted;
-  console.log(`TOKEN_USAGE prompt=${prompt || "estimated:" + estimatedPrompt} completion=${completion || "estimated ceiling:" + MAX_COMPLETION_TOKENS} total=${totalEstimatedTokens}`);
-  return { message: data.choices?.[0]?.message, usage };
-}
 
+  const body = JSON.stringify({
+    model: "gpt-6.3-astra",
+    messages,
+    tools,
+    tool_choice: "auto",
+    max_tokens: MAX_COMPLETION_TOKENS
+  });
+
+  for (let attempt = 0; ; attempt++) {
+    await paceModelRequest();
+    let response;
+    try {
+      response = await fetch(MODEL_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+        body
+      });
+    } catch (error) {
+      if (attempt >= MAX_MODEL_RETRIES) throw error;
+      const delay = Math.min(MAX_RETRY_DELAY_MS, BASE_RETRY_DELAY_MS * (2 ** attempt));
+      console.warn(`TylerTokens network error; retry ${attempt + 1}/${MAX_MODEL_RETRIES} in ${Math.ceil(delay / 1000)}s.`);
+      await sleep(delay);
+      continue;
+    }
+
+    const raw = await response.text();
+    if (response.ok) {
+      const data = JSON.parse(raw);
+      const usage = data.usage || {};
+      const prompt = Number(usage.prompt_tokens) || 0;
+      const completion = Number(usage.completion_tokens) || 0;
+      totalPromptTokens += prompt;
+      totalCompletionTokens += completion;
+      const accounted = prompt + completion || estimatedPrompt + MAX_COMPLETION_TOKENS;
+      totalEstimatedTokens += accounted;
+      console.log(`TOKEN_USAGE prompt=${prompt || "estimated:" + estimatedPrompt} completion=${completion || "estimated ceiling:" + MAX_COMPLETION_TOKENS} total=${totalEstimatedTokens}`);
+      return { message: data.choices?.[0]?.message, usage };
+    }
+
+    const retryable = response.status === 429 || response.status >= 500;
+    if (!retryable || attempt >= MAX_MODEL_RETRIES) {
+      throw new Error(`TylerTokens HTTP ${response.status}: ${raw.slice(0, 1000)}`);
+    }
+    const delay = retryDelay(response, attempt);
+    console.warn(`TylerTokens HTTP ${response.status}; retry ${attempt + 1}/${MAX_MODEL_RETRIES} in ${Math.ceil(delay / 1000)}s.`);
+    await sleep(delay);
+  }
+}
 const issue = await gh(`issues/${ISSUE_NUMBER}`);
 const TASK = `Репозиторий: ${OWNER}/${REPO}. Issue #${ISSUE_NUMBER}: ${issue.title}\n\nОписание задачи:\n${issue.body || "(описание отсутствует)"}`;
 const branch = `astra/issue-${ISSUE_NUMBER}`;
@@ -131,37 +185,75 @@ const system = `Ты — инженерный агент VAST-NEW. Выполн�
 const messages = [{ role: "system", content: system }, { role: "user", content: TASK }];
 const compactCycles = [];
 let finalText = "";
-for (let round = 0; round < MAX_ROUNDS; round++) {
-  console.log(`Astra tool round ${round + 1}/${MAX_ROUNDS}; cumulative tokens ${totalEstimatedTokens}`);
-  const response = await model(messages, tools);
-  const message = response.message;
-  if (!message) throw new Error("Model returned no message.");
-  messages.push(message);
-  const calls = message.tool_calls || [];
-  if (!calls.length) { finalText = message.content || ""; break; }
-  const cycle = [message];
-  for (const call of calls) {
-    console.log(`Astra tool: ${call.function.name}`);
-    let result;
-    try { result = await runTool(call.function.name, JSON.parse(call.function.arguments || "{}")); }
-    catch (error) { result = { error: String(error.message || error) }; }
-    let serialized = JSON.stringify(result);
-    if (serialized.length > MAX_TOOL_RESULT_CHARS) {
-      serialized = serialized.slice(0, MAX_TOOL_RESULT_CHARS) + '" [TRUNCATED_TOOL_RESULT]"';
-    }
-    const toolMessage = { role: "tool", tool_call_id: call.id, content: serialized };
-    messages.push(toolMessage);
-    cycle.push(toolMessage);
-  }
-  compactCycles.push(cycle);
-  // Keep the task plus only the three latest complete tool cycles. This prevents
-  // resending the full transcript on every round while preserving valid tool-call pairs.
-  const recent = compactCycles.slice(-3).flat();
-  messages.splice(2, messages.length - 2, ...recent);
+let completedRounds = 0;
+
+async function writeReport(status, detail = "") {
+  await fs.mkdir("agent-output", { recursive: true });
+  const report = [
+    `# Astra implementation report — Issue #${ISSUE_NUMBER}`,
+    "",
+    `- Status: ${status}`,
+    `- Completed rounds: ${completedRounds}/${MAX_ROUNDS}`,
+    `- Prompt tokens: ${totalPromptTokens || "not reported by provider"}`,
+    `- Completion tokens: ${totalCompletionTokens || "not reported by provider"}`,
+    `- Accounted/estimated total: ${totalEstimatedTokens}`,
+    `- Maximum budget: ${MAX_TOTAL_TOKENS}`,
+    `- Maximum tool rounds: ${MAX_ROUNDS}`,
+    "",
+    detail ? `## Details\n\n${detail}` : "",
+    finalText ? `## Agent report\n\n${finalText}` : ""
+  ].filter(Boolean).join("\n");
+  await fs.writeFile("agent-output/astra-report.md", report + "\n", "utf8");
 }
-if (!finalText) throw new Error("Astra reached the tool-call limit without a final report.");
-await fs.mkdir("agent-output", { recursive: true });
-await fs.writeFile("agent-output/astra-report.md", `# Astra implementation report — Issue #${ISSUE_NUMBER}\n\n${finalText}\n\n## Token usage\n- Prompt tokens: ${totalPromptTokens || "not reported by provider"}\n- Completion tokens: ${totalCompletionTokens || "not reported by provider"}\n- Accounted/estimated total: ${totalEstimatedTokens}\n- Maximum budget: ${MAX_TOTAL_TOKENS}\n- Maximum tool rounds: ${MAX_ROUNDS}\n`, "utf8");
+
+try {
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    console.log(`Astra tool round ${round + 1}/${MAX_ROUNDS}; cumulative tokens ${totalEstimatedTokens}`);
+    const response = await model(messages, tools);
+    const message = response.message;
+    if (!message) throw new Error("Model returned no message.");
+    messages.push(message);
+    const calls = message.tool_calls || [];
+    if (!calls.length) {
+      finalText = message.content || "";
+      completedRounds = round + 1;
+      await writeReport("completed", "Agent returned its final response.");
+      break;
+    }
+    const cycle = [message];
+    for (const call of calls) {
+      console.log(`Astra tool: ${call.function.name}`);
+      let result;
+      try { result = await runTool(call.function.name, JSON.parse(call.function.arguments || "{}")); }
+      catch (error) { result = { error: String(error.message || error) }; }
+      let serialized = JSON.stringify(result);
+      if (serialized.length > MAX_TOOL_RESULT_CHARS) {
+        serialized = serialized.slice(0, MAX_TOOL_RESULT_CHARS) + '" [TRUNCATED_TOOL_RESULT]"';
+      }
+      const toolMessage = { role: "tool", tool_call_id: call.id, content: serialized };
+      messages.push(toolMessage);
+      cycle.push(toolMessage);
+    }
+    compactCycles.push(cycle);
+    // Keep the task plus only the three latest complete tool cycles.
+    const recent = compactCycles.slice(-3).flat();
+    messages.splice(2, messages.length - 2, ...recent);
+    completedRounds = round + 1;
+    await writeReport("in_progress", `Checkpoint saved after round ${completedRounds}.`);
+  }
+} catch (error) {
+  const detail = String(error?.stack || error?.message || error);
+  console.error("Astra stopped; writing failure checkpoint.");
+  await writeReport("failed", detail);
+  throw error;
+}
+
+if (!finalText) {
+  const error = new Error("Astra reached the tool-call limit without a final report.");
+  await writeReport("incomplete", error.message);
+  throw error;
+}
+await writeReport("completed", "Implementation report is ready.");
 
 const prs = await gh("pulls?state=open&per_page=100");
 if (!prs.some(pr => pr.head.ref === branch)) {
