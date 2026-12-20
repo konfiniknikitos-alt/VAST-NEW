@@ -1,0 +1,40 @@
+name: VAST-NEW read-only Astra agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Задача для анализа (без изменения файлов)"
+        required: false
+        type: string
+        default: "Изучи проект VAST-NEW и подготовь план анализа исходных моделей рук и AK, подготовки тестовой сцены и визуальной проверки по референсу."
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout VAST-NEW
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run Astra read-only agent
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          TYLERTOKENS_API_KEY: ${{ secrets.TYLERTOKENS_API_KEY }}
+          AGENT_TASK: ${{ inputs.task }}
+        run: node .github/agent/readonly-agent.mjs
+
+      - name: Upload analysis report
+        uses: actions/upload-artifact@v4
+        with:
+          name: vast-new-readonly-agent-report
+          path: agent-output/readonly-report.md
+          if-no-files-found: error
+          retention-days: 14
