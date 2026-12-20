@@ -11,36 +11,36 @@ if (!OWNER || !REPO || !TOKEN || !API_KEY || !Number.isInteger(ISSUE_NUMBER) || 
   throw new Error("Missing required environment variables.");
 }
 const headers = {
-  Authorization: \`Bearer \${TOKEN}\`,
+  Authorization: `Bearer ${TOKEN}`,
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": "2022-11-28"
 };
 async function gh(path, options = {}) {
-  const response = await fetch(\`\${API}/repos/\${OWNER}/\${REPO}/\${path}\`, {
+  const response = await fetch(`${API}/repos/${OWNER}/${REPO}/${path}`, {
     ...options,
     headers: { ...headers, ...(options.headers || {}), ...(options.body ? { "Content-Type": "application/json" } : {}) }
   });
   const raw = await response.text();
-  if (!response.ok) throw new Error(\`GitHub API \${response.status}: \${raw.slice(0, 1200)}\`);
+  if (!response.ok) throw new Error(`GitHub API ${response.status}: ${raw.slice(0, 1200)}`);
   return raw ? JSON.parse(raw) : {};
 }
 async function model(messages, tools) {
   const response = await fetch(MODEL_URL, {
     method: "POST",
-    headers: { Authorization: \`Bearer \${API_KEY}\`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model: "gpt-6.3-astra", messages, tools, tool_choice: "auto" })
   });
   const raw = await response.text();
-  if (!response.ok) throw new Error(\`TylerTokens HTTP \${response.status}: \${raw.slice(0, 1000)}\`);
+  if (!response.ok) throw new Error(`TylerTokens HTTP ${response.status}: ${raw.slice(0, 1000)}`);
   return JSON.parse(raw).choices?.[0]?.message;
 }
 
-const issue = await gh(\`issues/\${ISSUE_NUMBER}\`);
-const TASK = \`Репозиторий: \${OWNER}/\${REPO}. Issue #\${ISSUE_NUMBER}: \${issue.title}\\n\\nОписание задачи:\\n\${issue.body || "(описание отсутствует)"}\`;
-const branch = \`astra/issue-\${ISSUE_NUMBER}\`;
+const issue = await gh(`issues/${ISSUE_NUMBER}`);
+const TASK = `Репозиторий: ${OWNER}/${REPO}. Issue #${ISSUE_NUMBER}: ${issue.title}\n\nОписание задачи:\n${issue.body || "(описание отсутствует)"}`;
+const branch = `astra/issue-${ISSUE_NUMBER}`;
 const mainRef = await gh("git/ref/heads/main");
 try {
-  await gh("git/refs", { method: "POST", body: JSON.stringify({ ref: \`refs/heads/\${branch}\`, sha: mainRef.object.sha }) });
+  await gh("git/refs", { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: mainRef.object.sha }) });
 } catch (error) {
   if (!String(error).includes("Reference already exists")) throw error;
 }
@@ -56,14 +56,14 @@ const tools = [
 
 async function runTool(name, args) {
   if (name === "list_repo_files") {
-    const tree = await gh(\`git/trees/\${branch}?recursive=1\`);
+    const tree = await gh(`git/trees/${branch}?recursive=1`);
     if (tree.truncated) throw new Error("Repository tree response was truncated.");
     return tree.tree.filter(x => x.type === "blob" && x.path.startsWith(args.path_prefix || "")).map(x => ({ path: x.path, size: x.size ?? null }));
   }
   if (name === "read_repo_file") {
     const path = String(args.path || "");
     if (!path || path.startsWith("/") || path.includes("..")) throw new Error("Invalid path.");
-    const file = await gh(\`contents/\${path.split("/").map(encodeURIComponent).join("/")}?ref=\${encodeURIComponent(branch)}\`);
+    const file = await gh(`contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
     if (file.type !== "file" || file.encoding !== "base64") throw new Error("Not a regular text file.");
     const bytes = Buffer.from(file.content, "base64");
     if (bytes.length > 150_000 || bytes.includes(0)) throw new Error("Binary or oversized file blocked.");
@@ -76,12 +76,12 @@ async function runTool(name, args) {
     if (Buffer.byteLength(body, "utf8") > 500_000 || body.includes("\u0000")) throw new Error("Content too large or binary.");
     let sha;
     try {
-      const existing = await gh(\`contents/\${path.split("/").map(encodeURIComponent).join("/")}?ref=\${encodeURIComponent(branch)}\`);
+      const existing = await gh(`contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
       sha = existing.sha;
     } catch (error) {
       if (!String(error).includes("404")) throw error;
     }
-    const result = await gh(\`contents/\${path.split("/").map(encodeURIComponent).join("/")}\`, {
+    const result = await gh(`contents/${path.split("/").map(encodeURIComponent).join("/")}`, {
       method: "PUT",
       body: JSON.stringify({
         message: String(args.message).slice(0, 120),
@@ -92,10 +92,10 @@ async function runTool(name, args) {
     });
     return { path, commit: result.commit?.sha, status: sha ? "updated" : "created" };
   }
-  throw new Error(\`Tool not allowed: \${name}\`);
+  throw new Error(`Tool not allowed: ${name}`);
 }
 
-const system = \`Ты — инженерный агент VAST-NEW. Выполни задачу из GitHub Issue. Ты можешь читать файлы и создавать/обновлять текстовые файлы только в allowlist. Работаешь в отдельной ветке, не в main. Запрещено менять .github/, workflow, секреты, исходные GLB/JPEG/MOV и удалять файлы. Не выдавай бинарные файлы за просмотренные. Перед правками изучи текущую структуру и существующий код, не дублируй функциональность. Сохраняй исходные модели. Реализуй конкретную задачу настолько полно, насколько возможно, добавь документацию/проверяемые тесты, если это уместно. Не выдумывай результаты тестов — CI выполнит их после PR. В конце дай краткий отчёт: изменения, важные решения, ограничения, как проверить.\`;
+const system = `Ты — инженерный агент VAST-NEW. Выполни задачу из GitHub Issue. Ты можешь читать файлы и создавать/обновлять текстовые файлы только в allowlist. Работаешь в отдельной ветке, не в main. Запрещено менять .github/, workflow, секреты, исходные GLB/JPEG/MOV и удалять файлы. Не выдавай бинарные файлы за просмотренные. Перед правками изучи текущую структуру и существующий код, не дублируй функциональность. Сохраняй исходные модели. Реализуй конкретную задачу настолько полно, насколько возможно, добавь документацию/проверяемые тесты, если это уместно. Не выдумывай результаты тестов — CI выполнит их после PR. В конце дай краткий отчёт: изменения, важные решения, ограничения, как проверить.`;
 const messages = [{ role: "system", content: system }, { role: "user", content: TASK }];
 let finalText = "";
 for (let round = 0; round < 12; round++) {
@@ -113,23 +113,23 @@ for (let round = 0; round < 12; round++) {
 }
 if (!finalText) throw new Error("Astra reached the tool-call limit without a final report.");
 await fs.mkdir("agent-output", { recursive: true });
-await fs.writeFile("agent-output/astra-report.md", \`# Astra implementation report — Issue #\${ISSUE_NUMBER}\\n\\n\${finalText}\\n\`, "utf8");
+await fs.writeFile("agent-output/astra-report.md", `# Astra implementation report — Issue #${ISSUE_NUMBER}\n\n${finalText}\n`, "utf8");
 
 const prs = await gh("pulls?state=open&per_page=100");
 if (!prs.some(pr => pr.head.ref === branch)) {
   const pr = await gh("pulls", {
     method: "POST",
     body: JSON.stringify({
-      title: \`Astra: \${String(issue.title).slice(0, 180)}\`,
+      title: `Astra: ${String(issue.title).slice(0, 180)}`,
       head: branch,
       base: "main",
-      body: \`## Автоматическая реализация Astra\\n\\nЗадача: #\${ISSUE_NUMBER}\\n\\n\${finalText.slice(0, 12000)}\\n\\n> Создано автоматическим агентом. Изменения ограничены allowlist; workflow и исходные бинарные ассеты недоступны для записи. CI запускается автоматически.\`
+      body: `## Автоматическая реализация Astra\n\nЗадача: #${ISSUE_NUMBER}\n\n${finalText.slice(0, 12000)}\n\n> Создано автоматическим агентом. Изменения ограничены allowlist; workflow и исходные бинарные ассеты недоступны для записи. CI запускается автоматически.`
     })
   });
   await fs.writeFile("agent-output/pull-request-url.txt", pr.html_url, "utf8");
-  console.log(\`Created pull request: \${pr.html_url}\`);
+  console.log(`Created pull request: ${pr.html_url}`);
 } else {
-  console.log(\`A pull request already exists for \${branch}\`);
+  console.log(`A pull request already exists for ${branch}`);
 }
 
 
