@@ -26,6 +26,7 @@ async function gh(path, options = {}) {
 }
 const MAX_ROUNDS = 12;
 const MAX_TOTAL_TOKENS = 250_000;
+const MAX_COMPLETION_TOKENS = 4_096;
 const MAX_READ_CHARS = 24_000;
 const MAX_TOOL_RESULT_CHARS = 12_000;
 let totalPromptTokens = 0;
@@ -33,10 +34,23 @@ let totalCompletionTokens = 0;
 let totalEstimatedTokens = 0;
 
 async function model(messages, tools) {
+  // Estimate the full next request before sending it. Reserve the maximum response
+  // allowance so a single request cannot overshoot the run budget unnoticed.
+  const estimatedPrompt = Math.ceil(JSON.stringify({ messages, tools }).length / 3);
+  const projectedTotal = totalEstimatedTokens + estimatedPrompt + MAX_COMPLETION_TOKENS;
+  if (projectedTotal > MAX_TOTAL_TOKENS) {
+    throw new Error(`Preflight token budget stop: projected ${projectedTotal} > ${MAX_TOTAL_TOKENS}; request was not sent.`);
+  }
   const response = await fetch(MODEL_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "gpt-6.3-astra", messages, tools, tool_choice: "auto" })
+    body: JSON.stringify({
+      model: "gpt-6.3-astra",
+      messages,
+      tools,
+      tool_choice: "auto",
+      max_tokens: MAX_COMPLETION_TOKENS
+    })
   });
   const raw = await response.text();
   if (!response.ok) throw new Error(`TylerTokens HTTP ${response.status}: ${raw.slice(0, 1000)}`);
@@ -46,11 +60,9 @@ async function model(messages, tools) {
   const completion = Number(usage.completion_tokens) || 0;
   totalPromptTokens += prompt;
   totalCompletionTokens += completion;
-  totalEstimatedTokens += prompt + completion || Math.ceil(JSON.stringify(messages).length / 4);
-  console.log(`TOKEN_USAGE prompt=${prompt || "n/a"} completion=${completion || "n/a"} total=${totalEstimatedTokens}`);
-  if (totalEstimatedTokens > MAX_TOTAL_TOKENS) {
-    throw new Error(`Token budget exceeded (${totalEstimatedTokens} > ${MAX_TOTAL_TOKENS}); stopping safely.`);
-  }
+  const accounted = prompt + completion || estimatedPrompt + MAX_COMPLETION_TOKENS;
+  totalEstimatedTokens += accounted;
+  console.log(`TOKEN_USAGE prompt=${prompt || "estimated:" + estimatedPrompt} completion=${completion || "estimated ceiling:" + MAX_COMPLETION_TOKENS} total=${totalEstimatedTokens}`);
   return { message: data.choices?.[0]?.message, usage };
 }
 
