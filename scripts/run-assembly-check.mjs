@@ -174,11 +174,11 @@ try {
   await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
   // Capture each right-hand finger chain separately. Rig numbering is not treated as anatomy.
   const fingerRoots = [
-    "Finger_1_1.R_037",
-    "Finger_2_1.R_034",
-    "Finger_3_1.R_031",
-    "Finger_4_1.R_025",
-    "Finger_5_1.R_028"
+    "Finger_1_1R_037",
+    "Finger_2_1R_034",
+    "Finger_3_1R_031",
+    "Finger_4_1R_025",
+    "Finger_5_1R_028"
   ];
   const fingerDiagnostics = [];
   for (let i = 0; i < fingerRoots.length; i++) {
