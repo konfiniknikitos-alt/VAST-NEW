@@ -17,7 +17,7 @@
     <aside>
       <h2>Required reference · IMG_1563.jpeg</h2>
       <img id="reference" src="/references/IMG_1563.jpeg" alt="Rust seaside reference IMG_1563.jpeg">
-      <p class="note">The repository image is shown directly, unmodified. Camera and object controls below are iteration tools, not a claim of a visually approved grip.</p>
+      <p class="note">The repository image is shown directly, unmodified. Camera and object controls below are iteration tools, not a claim of a visually approved grip. Do not treat the unposed source placement as a completed grip.</p>
       <div class="section"><h2>Camera viewpoints</h2><div class="buttons" id="views">
         <button data-view="reference">Reference</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="left">Left</button>
         <button data-view="right">Right</button><button data-view="top">Top</button><button data-view="threequarter">3/4</button>
@@ -28,7 +28,7 @@
       <div class="section"><h2>Optional bone pose adjustment</h2><label class="control"><span>Bone (from loaded skeleton)</span><select id="bone"><option value="">No bones found</option></select></label>
         <div class="controls" id="boneControls"></div><small>Euler adjustments are local to the selected bone, in degrees. This is a manual posing aid; no IK or anatomical validation is implied.</small>
       </div>
-      <div class="section"><h2>Pose iteration</h2><div class="pose-actions"><button id="exportPose">Export pose JSON</button><button id="loadPoseButton">Import pose JSON</button></div><input id="poseFile" type="file" accept="application/json,.json" hidden><small>Exported values are editable iteration data, not an assertion that the grip is correct. Original model files are never modified.</small></div>
+      <div class="section"><h2>Pose iteration</h2><div class="pose-actions"><button id="savePose">Download current transforms as JSON</button><button id="loadPoseButton">Load pose JSON</button></div><input id="poseFile" type="file" accept="application/json,.json" hidden><small>Pose files are iteration checkpoints, not an assertion that the grip is correct.</small></div>
       <div class="section"><h2>Loaded asset inspection</h2><div id="inspection">Waiting for both GLBs…</div></div>
     </aside>
   </main>
