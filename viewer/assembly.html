@@ -16,9 +16,9 @@
 <div id="stage"></div>\n<button id="panel-toggle" type="button" aria-expanded="false">Настройки</button>
 <aside id="panel">
   <h1>Static arms + AK calibration</h1>
-  <p class="note">Camera: on a phone, drag one finger to orbit, pinch with two fingers to zoom, and drag with two fingers to pan. On desktop, left-drag orbits, scroll zooms, and right-drag pans. Isolated viewer. Root controls move whole assets; bone values are local XYZ Euler rotation deltas from imported GLB rest rotations, in degrees. A visual overlap or bounds do not prove hand contact. No animation or IK.</p>
+  <p class="note">Camera: on a phone, drag one finger to orbit, pinch with two fingers to zoom, and drag with two fingers to pan. On desktop, left-drag orbits, scroll zooms, and right-drag pans. Isolated viewer. In candidate mode, both asset root transforms are locked: the AK stays fixed and the arms stay at their original root pose. Adjust only individual armature bones. Bone values are local XYZ Euler rotation deltas from imported GLB rest rotations, in degrees. A visual overlap or bounds do not prove hand contact. No animation or IK.</p>
   <div id="status">Loading original GLBs…</div><div id="controls"></div>
-  <h2>Armature bone pose</h2><p class="note">Groups use actual bone names and hierarchy parent links, not an assumption from L/R alone. Evidence export includes world-space bone positions/orientations and per-mesh world bounds. These measurements help locate candidate contacts but do not prove a grip; mesh-side identity still requires visual verification.</p>
+  <h2>Armature bone pose</h2><p class="note warn">Candidate mode: whole-model transforms are locked. Only local bone rotations can change the grip.</p><p class="note">Groups use actual bone names and hierarchy parent links, not an assumption from L/R alone. Evidence export includes world-space bone positions/orientations and per-mesh world bounds. These measurements help locate candidate contacts but do not prove a grip; mesh-side identity still requires visual verification.</p>
   <div><label for="bone-group">Group </label><select id="bone-group"></select></div>
   <div><label for="bone-select">Bone </label><select id="bone-select"></select></div>
   <div id="bone-info"></div>
