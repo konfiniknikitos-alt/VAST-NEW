@@ -84,6 +84,43 @@ try {
   if (candidateState.evidence.roots.arms.position.some((v, i) => Math.abs(v - [-0.45, 0, 0][i]) > 1e-6) || candidateState.evidence.roots.ak.position.some((v, i) => Math.abs(v - [-0.466269, 0.304564, -0.23204][i]) > 1e-6)) {
     throw new Error("Candidate mode did not preserve the original asset root positions.");
   }
+
+  // Exercise the selected-bone axes toggle and a real pose JSON export/import round trip.
+  const axesButton = page.locator("#axes-toggle");
+  await axesButton.click();
+  if ((await axesButton.textContent())?.trim() !== "Скрыть оси выбранной кости") {
+    throw new Error("Selected-bone axes toggle did not enter the visible state.");
+  }
+  const boneSelect = page.locator("#bone-select");
+  const boneName = await boneSelect.locator("option").nth(0).getAttribute("value");
+  if (!boneName) throw new Error("No selectable armature bone was exposed.");
+  await boneSelect.selectOption(boneName);
+  await page.locator("#bone-x").fill("7");
+  await page.locator("#bone-x").dispatchEvent("input");
+  const edited = await page.evaluate(() => window.__VAST_ASSEMBLY__);
+  if (!edited?.bones?.[boneName]?.rotationDeltaEulerXYZDegrees?.length) {
+    throw new Error("Editing a selected bone did not update exported pose evidence.");
+  }
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#download").click();
+  const poseDownload = await downloadPromise;
+  const posePath = path.join(output, "pose-roundtrip.json");
+  await poseDownload.saveAs(posePath);
+  const exportedPose = JSON.parse(await fs.readFile(posePath, "utf8"));
+  if (Math.abs(exportedPose.bones?.[boneName]?.rotationDeltaEulerXYZDegrees?.[0] - 7) > 1e-6) {
+    throw new Error("Pose JSON export did not preserve the selected bone rotation.");
+  }
+  await page.locator("#reset").click();
+  await page.locator("#pose-file").setInputFiles(posePath);
+  await page.waitForFunction(name => Math.abs((window.__VAST_ASSEMBLY__?.bones?.[name]?.rotationDeltaEulerXYZDegrees?.[0] ?? 0) - 7) < 1e-6, boneName);
+  const roundTrip = await page.evaluate(name => window.__VAST_ASSEMBLY__?.bones?.[name], boneName);
+  if (!roundTrip || Math.abs(roundTrip.rotationDeltaEulerXYZDegrees[0] - 7) > 1e-6) {
+    throw new Error("Pose JSON import did not restore the selected bone rotation.");
+  }
+  const axisEvidence = await page.evaluate(() => window.__VAST_ASSEMBLY__?.boneAssignments?.[0]);
+  if (!axisEvidence?.restLocalAxesXYZ?.length || !axisEvidence?.worldAxesXYZ?.length) {
+    throw new Error("Bone local/world axis diagnostics were missing from evidence.");
+  }
   await page.screenshot({ path: path.join(output, "landmark-fit-candidate.png"), fullPage: true });
   await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
   console.log("Assembly viewer loaded both GLBs; default and fixed-root bone-calibration screenshots/evidence captured.");
