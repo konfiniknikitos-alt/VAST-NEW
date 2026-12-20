@@ -113,6 +113,9 @@ try {
     if (!focused) throw new Error("Could not focus whole-hand view for " + side);
     handDiagnostics.push({ side, ...diagnostic, mode: "whole-hand-arm-chain", focused });
     await page.screenshot({ path: path.join(output, "whole-hand-" + (side === "R" ? "right" : "left") + "-skin-influence.png"), fullPage: true });
+    // Also capture the complete arm at a shared scale so left/right coverage can be compared without bone-closeup framing.
+    await page.locator("#frame-arms").click();
+    await page.locator("#stage canvas").screenshot({ path: path.join(output, "whole-arm-" + (side === "R" ? "right" : "left") + "-skin-influence.png") });
   }
   await fs.writeFile(path.join(output, "whole-hand-diagnostics.json"), JSON.stringify(handDiagnostics, null, 2) + "\n");
 
