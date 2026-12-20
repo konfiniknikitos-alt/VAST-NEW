@@ -5,23 +5,25 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>VAST-NEW static grip assembly</title>
   <style>
-    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}
-    #stage{position:absolute;inset:0}#panel{position:fixed;z-index:2;left:12px;top:12px;width:min(370px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:13px;background:#101820ef;border:1px solid #687585;border-radius:8px}
-    h1{font-size:16px;margin:0 0 8px}p{line-height:1.4;margin:6px 0;color:#c9d2dc}.item{padding:8px 0;border-top:1px solid #394653}.item h2{font-size:13px;margin:0 0 7px}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.fields label{font-size:10px;color:#b8c4d0}.fields input{display:block;width:100%;height:28px;margin-top:2px;color:white;background:#26313d;border:1px solid #596777;border-radius:3px;padding:3px 5px}
-    button{margin:7px 5px 0 0;padding:6px 9px;color:white;background:#344b60;border:1px solid #778a9a;border-radius:4px;cursor:pointer}#status{font-size:11px;white-space:pre-wrap;color:#b9d7ff;margin-top:8px}#help{font-size:11px;color:#b7c0ca}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}
+    #stage{position:absolute;inset:0}#panel{position:fixed;z-index:2;left:12px;top:12px;width:min(370px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:12px;background:#111e;border:1px solid #657080;border-radius:8px}
+    h1{font-size:16px;margin:0 0 8px}h2{font-size:13px;margin:12px 0 5px;color:#b9d7ff}.note{line-height:1.4;color:#d0d7df;margin:6px 0}
+    .row{display:grid;grid-template-columns:42px repeat(3,1fr);gap:5px;align-items:center;margin:4px 0}.row label{color:#c1cad4}.row input{box-sizing:border-box;width:100%;min-width:0;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}
+    .scale{display:grid;grid-template-columns:42px 1fr;gap:5px;margin:4px 0}.scale input{box-sizing:border-box;width:100%;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}
+    button{padding:6px 9px;margin:5px 4px 3px 0;background:#33445b;color:white;border:1px solid #71849e;border-radius:4px;cursor:pointer}#readout{white-space:pre-wrap;font:11px/1.45 ui-monospace,monospace;color:#d2dbe5}#status{color:#ffd98c}
   </style>
   <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 </head>
 <body>
   <div id="stage"></div>
-  <section id="panel">
-    <h1>Static grip assembly · transform evidence</h1>
-    <p>Initial transforms are identity: no grip alignment is assumed. Adjust only whole-asset transforms here; this does not pose the armature or establish hand contact.</p>
+  <aside id="panel">
+    <h1>Static assembly diagnostics</h1>
+    <p class="note">Inspection/calibration scene only. The default display stages the unmodified assets apart using their measured bounds; it is not a grip pose. Native GLB units are retained (initial uniform scale 1).</p>
+    <div id="status">Loading original GLBs…</div>
     <div id="controls"></div>
-    <button id="fit">Fit view</button><button id="copy">Copy share URL</button><button id="download">Download evidence JSON</button>
-    <div id="help">Translation/scale use model units; rotation uses XYZ degrees. Drag to orbit, scroll to zoom. Green = arms, orange = AK. Axes: X red, Y green, Z blue.</div>
-    <div id="status">Loading source assets…</div>
-  </section>
+    <button id="frame">Frame scene</button><button id="download" disabled>Download pose evidence JSON</button><button id="copy" disabled>Copy pose URL</button>
+    <div id="readout"></div>
+  </aside>
   <script type="module" src="/viewer/assembly.js"></script>
 </body>
 </html>
