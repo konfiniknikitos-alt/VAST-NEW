@@ -1,0 +1,72 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { createServer } from "node:http";
+import { chromium } from "playwright";
+
+const root = process.cwd();
+const output = path.join(root, "audit-output", "assembly");
+await fs.mkdir(output, { recursive: true });
+
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".glb": "model/gltf-binary",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".css": "text/css; charset=utf-8"
+};
+
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    const requested = pathname === "/" ? "/viewer/assembly.html" : pathname;
+    const file = path.resolve(root, "." + requested);
+    if (!file.startsWith(root + path.sep)) {
+      res.writeHead(403).end("Forbidden");
+      return;
+    }
+    const data = await fs.readFile(file);
+    res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+    res.end(data);
+  } catch {
+    res.writeHead(404).end("Not found");
+  }
+});
+
+const listen = () => new Promise((resolve, reject) => {
+  server.once("error", reject);
+  server.listen(4173, "127.0.0.1", resolve);
+});
+
+let browser;
+try {
+  await listen();
+  browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-gl=swiftshader"] });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") pageErrors.push(message.text()); });
+  await page.goto("http://127.0.0.1:4173/viewer/assembly.html", { waitUntil: "networkidle", timeout: 90000 });
+  await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
+  const state = await page.evaluate(() => ({
+    ready: window.__VAST_READY__,
+    error: window.__VAST_ERROR__ || null,
+    evidence: window.__VAST_ASSEMBLY__ || null,
+    canvasCount: document.querySelectorAll("canvas").length
+  }));
+  if (state.error) throw new Error("Assembly viewer failed: " + state.error);
+  if (!state.evidence?.assets?.arms || !state.evidence?.assets?.ak) {
+    throw new Error("Assembly viewer did not report both arms and AK asset evidence.");
+  }
+  if (state.canvasCount < 1) throw new Error("No WebGL canvas was rendered.");
+  if (pageErrors.length) throw new Error("Browser console errors: " + pageErrors.join(" | "));
+  await page.screenshot({ path: path.join(output, "assembly.png"), fullPage: true });
+  await fs.writeFile(path.join(output, "assembly-evidence.json"), JSON.stringify(state.evidence, null, 2) + "\n");
+  console.log("Assembly viewer loaded both GLBs and captured screenshot/evidence.");
+} finally {
+  if (browser) await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}
