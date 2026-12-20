@@ -55,9 +55,15 @@ try{
  root.scale.setScalar(1.8/maxDim);
  scene.add(root);
  const d=2.8;
- const positions={front:[0,0,d],back:[0,0,-d],left:[-d,0,0],right:[d,0,0],top:[0,d,0],threequarter:[d*.72,d*.48,d*.72]};
+ // Both supplied assets have their longest axis along Z. Use side-on views
+ // for front/back so the models are not viewed end-on. For the top view,
+ // use Z as camera-up; Y would be parallel to the viewing direction.
+ const positions={front:[d,0,0],back:[-d,0,0],left:[0,0,d],right:[0,0,-d],top:[0,d,0],threequarter:[d*.72,d*.48,d*.72]};
  const p=positions[view]||positions.front;
- camera.position.set(...p);camera.up.set(0,1,0);camera.lookAt(0,0,0);
+ camera.position.set(...p);
+ camera.up.set(0,1,0);
+ if(view==="top")camera.up.set(0,0,-1);
+ camera.lookAt(0,0,0);
  camera.near=0.001;camera.far=100;camera.updateProjectionMatrix();
  const data=inspect(root,gltf.animations,originalBox);
  window.__VAST_AUDIT__=data;
