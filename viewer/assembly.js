@@ -114,26 +114,30 @@ function sampleHandSurfacePointsBySide(root,side,{meshName="Object_8",maxSamples
  });
  return points;
 }
-function nearestSurfaceSummary(targetPoints,handPoints,cellSize=.012){
- const grid=new Map(),key=(x,y,z)=>x+","+y+","+z;
- for(let i=0;i<handPoints.length;i++){const p=handPoints[i],k=key(Math.floor(p.x/cellSize),Math.floor(p.y/cellSize),Math.floor(p.z/cellSize));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)}
- const nearest=[],maxRadius=64;
- for(let i=0;i<targetPoints.length;i++){
-  const p=targetPoints[i],cx=Math.floor(p.x/cellSize),cy=Math.floor(p.y/cellSize),cz=Math.floor(p.z/cellSize);let best=Infinity,bestIndex=-1;
-  for(let r=0;r<=maxRadius;r++){
-   for(let x=-r;x<=r;x++)for(let y=-r;y<=r;y++)for(let z=-r;z<=r;z++){
-    if(r&&Math.max(Math.abs(x),Math.abs(y),Math.abs(z))!==r)continue;
-    const ids=grid.get(key(cx+x,cy+y,cz+z));if(!ids)continue;
-    for(const id of ids){const q=handPoints[id],dx=p.x-q.x,dy=p.y-q.y,dz=p.z-q.z,v=dx*dx+dy*dy+dz*dz;if(v<best){best=v;bestIndex=id}}
-   }
-   // Any unvisited cell is at least r cells away along one axis.
-   if(bestIndex>=0&&Math.sqrt(best)<=r*cellSize)break;
-  }
-  if(bestIndex>=0)nearest.push({distance:fmt(Math.sqrt(best)),akPoint:vec(p),handPoint:vec(handPoints[bestIndex])});
+function nearestSurfaceSummary(targetPoints,handPoints){
+ if(!handPoints.length)return{sampleCount:0,min:null,p10:null,median:null,p90:null,closestPairs:[]};
+ const build=(points,depth=0)=>{
+  if(!points.length)return null;
+  const axis=depth%3,sorted=points.slice().sort((a,b)=>[a.x,a.y,a.z][axis]-[b.x,b.y,b.z][axis]),mid=sorted.length>>1;
+  return{point:sorted[mid],axis,left:build(sorted.slice(0,mid),depth+1),right:build(sorted.slice(mid+1),depth+1)};
+ };
+ const nearest=(node,target,best={distanceSq:Infinity,point:null})=>{
+  if(!node)return best;
+  const p=node.point,dx=target.x-p.x,dy=target.y-p.y,dz=target.z-p.z,d=dx*dx+dy*dy+dz*dz;
+  if(d<best.distanceSq)best={distanceSq:d,point:p};
+  const delta=[target.x-p.x,target.y-p.y,target.z-p.z][node.axis],near=delta<0?node.left:node.right,far=delta<0?node.right:node.left;
+  nearest(near,target,best);
+  if(delta*delta<best.distanceSq)nearest(far,target,best);
+  return best;
+ };
+ const tree=build(handPoints),distances=[];
+ for(const p of targetPoints){
+  const hit=nearest(tree,p);
+  if(hit.point)distances.push({distance:fmt(Math.sqrt(hit.distanceSq)),akPoint:vec(p),handPoint:vec(hit.point)});
  }
- nearest.sort((a,b)=>a.distance-b.distance);
- const ds=nearest.map(x=>x.distance),pct=q=>ds.length?ds[Math.min(ds.length-1,Math.floor((ds.length-1)*q))]:null;
- return{sampleCount:nearest.length,min:ds[0]??null,p10:pct(.1),median:pct(.5),p90:pct(.9),closestPairs:nearest.slice(0,12)};
+ distances.sort((a,b)=>a.distance-b.distance);
+ const ds=distances.map(x=>x.distance),pct=q=>ds.length?ds[Math.min(ds.length-1,Math.floor((ds.length-1)*q))]:null;
+ return{sampleCount:distances.length,min:ds[0]??null,p10:pct(.1),median:pct(.5),p90:pct(.9),closestPairs:distances.slice(0,12)};
 }
 function measureContactSurfaces(){
  scene.updateMatrixWorld(true);
