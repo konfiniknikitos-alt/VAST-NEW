@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>VAST-NEW · hands + AK assembly</title>
+  <style>
+    :root{color-scheme:dark;font:14px/1.45 system-ui,sans-serif;background:#15191e;color:#e7edf4}*{box-sizing:border-box}body{margin:0;min-height:100vh}header{height:48px;padding:10px 16px;background:#101317;border-bottom:1px solid #343b44;display:flex;justify-content:space-between;align-items:center}header strong{letter-spacing:.03em}#status{color:#b7c5d4;font-size:12px}.layout{height:calc(100vh - 48px);min-height:480px;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34vw)}#stage{position:relative;min-width:0;min-height:0;background:#20252c}#stage canvas{display:block;width:100%;height:100%}#hud{position:absolute;left:12px;top:12px;background:#101317dd;padding:8px 10px;border-radius:5px;pointer-events:none;font-size:12px;white-space:pre-line}aside{overflow:auto;background:#20252c;border-left:1px solid #343b44;padding:12px}aside h2{font-size:14px;margin:0 0 8px}#reference{display:block;width:100%;max-height:38vh;object-fit:contain;background:#111;border:1px solid #49515b}small,.note{color:#b0bac5;font-size:12px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}.control{display:flex;flex-direction:column;gap:3px}.control label{font-size:11px;color:#b9c4cf}.control input,.control select,button{width:100%;min-height:32px;background:#15191e;color:#e7edf4;border:1px solid #4a535e;border-radius:4px;padding:5px}.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.buttons button{cursor:pointer}.section{border-top:1px solid #414852;padding-top:10px;margin-top:10px}.ref-fail{padding:12px;color:#ffb5a9;background:#381d1a}details{margin-top:10px}#inspection{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.4 ui-monospace,monospace;max-height:220px;overflow:auto;background:#15191e;padding:8px}
+    @media(max-width:800px){.layout{height:auto;min-height:0;grid-template-columns:1fr}#stage{height:62vh;min-height:400px}aside{border-left:0;border-top:1px solid #343b44}#reference{max-height:60vh}}
+  </style>
+  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+  <header><strong>VAST-NEW · static assembly workbench</strong><span id="status">Loading both source models and reference…</span></header>
+  <main class="layout">
+    <section id="stage" aria-label="3D assembly viewport"><div id="hud">Waiting for models…</div></section>
+    <aside>
+      <h2>Required reference · IMG_1563.jpeg</h2>
+      <img id="reference" src="/references/IMG_1563.jpeg" alt="Rust seaside reference IMG_1563.jpeg">
+      <p class="note">The repository image is shown directly, unmodified. Camera and object controls below are iteration tools, not a claim of a visually approved grip.</p>
+      <div class="section"><h2>Camera viewpoints</h2><div class="buttons" id="views">
+        <button data-view="reference">Reference</button><button data-view="front">Front</button><button data-view="back">Back</button>
+        <button data-view="left">Left</button><button data-view="right">Right</button><button data-view="top">Top</button><button data-view="threequarter">3/4</button>
+      </div><small>Drag to orbit; scroll to zoom. Reference is a reproducible three-quarter inspection camera, not a fabricated match.</small></div>
+      <div class="section"><h2>Object transforms (world units)</h2><label class="control"><span>Selected object</span><select id="object"><option value="arms">Hands / arms</option><option value="ak">AK</option></select></label>
+        <div class="controls" id="transforms"></div><button id="resetObject">Reset selected transform</button> <button id="resetAll">Reset all transforms / bones</button>
+      </div>
+      <div class="section"><h2>Optional bone pose adjustment</h2><label class="control"><span>Bone (from loaded skeleton)</span><select id="bone"><option value="">No bones found</option></select></label>
+        <div class="controls" id="boneControls"></div><small>Euler adjustments are local to the selected bone, in degrees. This is a manual posing aid; no IK or anatomical validation is implied.</small>
+      </div>
+      <div class="section"><h2>Loaded asset inspection</h2><div id="inspection">Waiting for both GLBs…</div></div>
+    </aside>
+  </main>
+  <script type="module" src="/viewer/assembly.js"></script>
+</body>
+</html>
