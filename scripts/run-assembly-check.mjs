@@ -103,10 +103,10 @@ try {
   if (!handSkin) throw new Error("Per-bone skin influence evidence is missing for the hand mesh Object_8.");
   const fingerInfluences = handSkin.boneInfluences || [];
   for (const chain of ["Finger_1", "Finger_2", "Finger_3", "Finger_4", "Finger_5"]) {
-    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1.R_") && item.influencedVertices > 0)) {
+    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1R_") && item.influencedVertices > 0)) {
       throw new Error("Missing measured right-hand skin influence for " + chain + ".");
     }
-    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1.L_") && item.influencedVertices > 0)) {
+    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1L_") && item.influencedVertices > 0)) {
       throw new Error("Missing measured left-hand skin influence for " + chain + ".");
     }
   }
