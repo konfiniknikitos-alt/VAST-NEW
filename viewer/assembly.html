@@ -6,22 +6,34 @@
   <title>VAST-NEW static grip assembly</title>
   <style>
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}
-    #stage{position:absolute;inset:0}#panel{position:fixed;z-index:2;left:12px;top:12px;width:min(370px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:12px;background:#111e;border:1px solid #657080;border-radius:8px}
+    #stage{position:absolute;inset:0}#panel{position:fixed;z-index:2;left:12px;top:12px;width:min(380px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:12px;background:#111e;border:1px solid #657080;border-radius:8px}
     h1{font-size:16px;margin:0 0 8px}h2{font-size:13px;margin:12px 0 5px;color:#b9d7ff}.note{line-height:1.4;color:#d0d7df;margin:6px 0}
-    .row{display:grid;grid-template-columns:42px repeat(3,1fr);gap:5px;align-items:center;margin:4px 0}.row label{color:#c1cad4}.row input{box-sizing:border-box;width:100%;min-width:0;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}
+    .row{display:grid;grid-template-columns:42px repeat(3,1fr);gap:5px;align-items:center;margin:4px 0}.row label{color:#c1cad4}.row input,select{box-sizing:border-box;width:100%;min-width:0;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}
     .scale{display:grid;grid-template-columns:42px 1fr;gap:5px;margin:4px 0}.scale input{box-sizing:border-box;width:100%;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}
     button{padding:6px 9px;margin:5px 4px 3px 0;background:#33445b;color:white;border:1px solid #71849e;border-radius:4px;cursor:pointer}#readout{white-space:pre-wrap;font:11px/1.45 ui-monospace,monospace;color:#d2dbe5}#status{color:#ffd98c}
+    #bone-controls{border-top:1px solid #596273;margin-top:8px;padding-top:5px}.bone-heading{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bone-row{font:12px/1.35 ui-monospace,monospace;color:#c1cad4;margin:8px 0 3px;overflow-wrap:anywhere}
+    #reference{display:none;position:fixed;z-index:1;right:12px;top:12px;width:min(42vw,540px);max-height:70vh;object-fit:contain;border:2px solid #d2dbe5;background:#111;box-shadow:0 2px 14px #000a}body.compare #reference{display:block}
   </style>
   <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 </head>
 <body>
   <div id="stage"></div>
+  <img id="reference" src="/references/IMG_1563.jpeg" alt="Grip reference IMG_1563">
   <aside id="panel">
     <h1>Static assembly diagnostics</h1>
-    <p class="note">Inspection/calibration scene only. The default display stages the unmodified assets apart using their measured bounds; it is not a grip pose. Native GLB units are retained (initial uniform scale 1).</p>
+    <p class="note">Isolated calibration only. Source GLBs are unmodified. Whole-root transforms are separate from local bone-rotation deltas. An edited pose is not evidence of contact until reviewed in the rendered views.</p>
     <div id="status">Loading original GLBs…</div>
     <div id="controls"></div>
-    <button id="frame">Frame scene</button><button id="download" disabled>Download pose evidence JSON</button><button id="copy" disabled>Copy pose URL</button>
+    <section id="bone-controls"><h2>Armature local pose</h2>
+      <p class="note">Rotation deltas are local XYZ degrees relative to each bone's imported rest quaternion. Groups are inferred only from actual bone names/hierarchy; unclassified bones remain available in “All”.</p>
+      <div class="bone-heading"><label for="bone-group">Bone group</label><select id="bone-group"></select></div>
+      <div class="bone-heading"><label for="bone-select">Bone</label><select id="bone-select"></select></div>
+      <div class="row"><label>Δ rot°</label><input id="bone-x" type="number" step="1" aria-label="Bone delta rotation x"><input id="bone-y" type="number" step="1" aria-label="Bone delta rotation y"><input id="bone-z" type="number" step="1" aria-label="Bone delta rotation z"></div>
+      <div id="bone-info" class="note"></div>
+    </section>
+    <button id="frame">Frame scene</button><button id="reset">Reset all</button><button id="download" disabled>Export pose JSON</button><button id="import">Import pose JSON</button><input id="pose-file" type="file" accept="application/json,.json" hidden>
+    <button id="copy" disabled>Copy pose URL</button><button id="compare">Toggle reference</button>
+    <div><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="fps">First-person</button></div>
     <div id="readout"></div>
   </aside>
   <script type="module" src="/viewer/assembly.js"></script>
