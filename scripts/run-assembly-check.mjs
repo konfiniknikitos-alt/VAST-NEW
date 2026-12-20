@@ -145,11 +145,11 @@ try {
   await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
   const selectedFinger = await page.evaluate(() => ({
     selected: document.querySelector("#bone-select")?.value,
-    points: window.__VAST_SKIN_POINTS__ || 0,
+    points: window.__VAST_SKIN_POINTS__ || 0,\n    chain: window.__VAST_SKIN_CHAIN__ || null,
     error: window.__VAST_ERROR__ || null
   }));
   if (selectedFinger.error) throw new Error("Finger influence view failed: " + selectedFinger.error);
-  if (selectedFinger.selected !== "Finger_1_1R_037" || selectedFinger.points < 1) {
+  if (selectedFinger.selected !== "Finger_1_1R_037" || selectedFinger.points < 1 || selectedFinger.chain !== "Finger_1R") {
     throw new Error("Selected-bone skin influence overlay did not produce visible weighted vertices: " + JSON.stringify(selectedFinger));
   }
   await page.screenshot({ path: path.join(output, "finger-1-right-skin-influence.png"), fullPage: true });
