@@ -28,7 +28,46 @@ function makeRootInputs(name){const title=document.createElement("h2");title.tex
 function fillGroups(){const select=$("#bone-group"),groups=["All",...new Set([...bones.values()].map(e=>groupFor(e.bone)))];select.replaceChildren(...groups.map(s=>{const o=document.createElement("option");o.value=s;o.textContent=s;return o}));select.addEventListener("change",populateBoneSelect);$("#bone-select").addEventListener("change",showBone)}
 function populateBoneSelect(){const group=$("#bone-group").value||"All",select=$("#bone-select"),entries=[...bones.values()].filter(e=>group==="All"||groupFor(e.bone)===group);select.replaceChildren(...entries.map(e=>{const o=document.createElement("option");o.value=e.bone.name;o.textContent=e.bone.name;return o}));showBone()}
 function clearSkinInfluencePoints(){if(skinInfluencePoints){scene.remove(skinInfluencePoints);skinInfluencePoints.geometry.dispose();skinInfluencePoints.material.dispose();skinInfluencePoints=null}}
-function buildSkinInfluencePoints(boneName){clearSkinInfluencePoints();window.__VAST_SKIN_POINTS__=0;window.__VAST_SKIN_BONES__=[];if(!showSkinInfluence)return;const match=boneName.match(/^(Finger_\d+)_.*([LR])_\d+$/);const chainPrefix=match?match[1]+"_":boneName;const side=params.get("side")||match?.[2]||null;const skinMode=params.get("skin");const worldPoints=[];objects.arms.traverse(mesh=>{if(!mesh.isSkinnedMesh||!mesh.skeleton)return;const boneIndices=new Set();mesh.skeleton.bones.forEach((b,index)=>{const sideMatch=b.name.match(/([LR])_\d+$/);const isFingerBone=/^Finger_[1-5]_/.test(b.name)&&!!sideMatch;const isArmChain=/^(Arm|Hand)_/.test(b.name)&&!!sideMatch;const matchesSide=sideMatch?.[1]===side;if(skinMode==="bone"?b.name===boneName:skinMode==="hand"?(matchesSide&&(isFingerBone||isArmChain)):(b.name.startsWith(chainPrefix)&&(!side||new RegExp(side+"_\\d+$").test(b.name)))){boneIndices.add(index);window.__VAST_SKIN_BONES__.push(b.name)}});if(!boneIndices.size)return;const pos=mesh.geometry.getAttribute("position"),indices=mesh.geometry.getAttribute("skinIndex"),weights=mesh.geometry.getAttribute("skinWeight");if(!pos||!indices||!weights)return;const p=new THREE.Vector3();for(let i=0;i<pos.count;i++){let influence=0;for(let j=0;j<4;j++)if(boneIndices.has(indices.getComponent(i,j)))influence+=weights.getComponent(i,j);if(influence<.08)continue;p.fromBufferAttribute(pos,i);mesh.applyBoneTransform(i,p);mesh.localToWorld(p);worldPoints.push(p.x,p.y,p.z)}});window.__VAST_SKIN_POINTS__=worldPoints.length/3;window.__VAST_SKIN_CHAIN__=chainPrefix+(side||"");if(!worldPoints.length)return;const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(worldPoints,3));const material=new THREE.PointsMaterial({color:0xffc247,size:.012,sizeAttenuation:true,depthTest:false,transparent:true,opacity:.95});skinInfluencePoints=new THREE.Points(geometry,material);skinInfluencePoints.renderOrder=20;scene.add(skinInfluencePoints)}
+function buildSkinInfluencePoints(boneName){
+ clearSkinInfluencePoints();window.__VAST_SKIN_POINTS__=0;window.__VAST_SKIN_BONES__=[];window.__VAST_SKIN_SAMPLES__={originalVertices:0,surfaceSamples:0,perMesh:[]};if(!showSkinInfluence)return;
+ const match=boneName.match(/^(Finger_\\d+)_.*([LR])_\\d+$/),chainPrefix=match?match[1]+"_":boneName,side=params.get("side")||match?.[2]||null,skinMode=params.get("skin"),worldPoints=[],sampleThreshold=.08,subdivisions=3;
+ objects.arms.traverse(mesh=>{
+  if(!mesh.isSkinnedMesh||!mesh.skeleton)return;
+  const boneIndices=new Set();mesh.skeleton.bones.forEach((b,index)=>{
+   const sideMatch=b.name.match(/([LR])_\\d+$/),isFingerBone=/^Finger_[1-5]_/.test(b.name)&&!!sideMatch,isArmChain=/^(Arm|Hand)_/.test(b.name)&&!!sideMatch,matchesSide=sideMatch?.[1]===side;
+   if(skinMode==="bone"?b.name===boneName:skinMode==="hand"?(matchesSide&&(isFingerBone||isArmChain)):(b.name.startsWith(chainPrefix)&&(!side||new RegExp(side+"_\\d+$").test(b.name)))){boneIndices.add(index);window.__VAST_SKIN_BONES__.push(b.name)}
+  });
+  if(!boneIndices.size)return;
+  const pos=mesh.geometry.getAttribute("position"),indices=mesh.geometry.index,skinIndices=mesh.geometry.getAttribute("skinIndex"),weights=mesh.geometry.getAttribute("skinWeight");
+  if(!pos||!skinIndices||!weights)return;
+  const vertexInfluence=new Float32Array(pos.count),deformedWorld=new Array(pos.count),p=new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){
+   let influence=0;for(let j=0;j<4;j++)if(boneIndices.has(skinIndices.getComponent(i,j)))influence+=weights.getComponent(i,j);
+   vertexInfluence[i]=influence;
+   if(influence>=sampleThreshold){p.fromBufferAttribute(pos,i);mesh.applyBoneTransform(i,p);mesh.localToWorld(p);deformedWorld[i]=p.clone();worldPoints.push(p.x,p.y,p.z);window.__VAST_SKIN_SAMPLES__.originalVertices++}
+  }
+  const triangleCount=indices?Math.floor(indices.count/3):Math.floor(pos.count/3);let meshSamples=0;
+  const vertexAt=(n)=>indices?indices.getX(n):n;
+  for(let tri=0;tri<triangleCount;tri++){
+   const a=vertexAt(tri*3),b=vertexAt(tri*3+1),c=vertexAt(tri*3+2),wa=vertexInfluence[a],wb=vertexInfluence[b],wc=vertexInfluence[c];
+   if(Math.max(wa,wb,wc)<sampleThreshold)continue;
+   const pa=deformedWorld[a]||(p.fromBufferAttribute(pos,a),mesh.applyBoneTransform(a,p),mesh.localToWorld(p),p.clone());
+   const pb=deformedWorld[b]||(p.fromBufferAttribute(pos,b),mesh.applyBoneTransform(b,p),mesh.localToWorld(p),p.clone());
+   const pc=deformedWorld[c]||(p.fromBufferAttribute(pos,c),mesh.applyBoneTransform(c,p),mesh.localToWorld(p),p.clone());
+   for(let i=0;i<=subdivisions;i++)for(let j=0;j<=subdivisions-i;j++){
+    const k=subdivisions-i-j,u=i/subdivisions,v=j/subdivisions,w=k/subdivisions,influence=wa*u+wb*v+wc*w;
+    if(influence<sampleThreshold)continue;
+    const point=pa.clone().multiplyScalar(u).addScaledVector(pb,v).addScaledVector(pc,w);worldPoints.push(point.x,point.y,point.z);meshSamples++;
+   }
+  }
+  window.__VAST_SKIN_SAMPLES__.perMesh.push({mesh:mesh.name||"",originalVertices:[...vertexInfluence].filter(v=>v>=sampleThreshold).length,surfaceSamples:meshSamples});
+ });
+ window.__VAST_SKIN_POINTS__=worldPoints.length/3;window.__VAST_SKIN_SAMPLES__.surfaceSamples=worldPoints.length/3-window.__VAST_SKIN_SAMPLES__.originalVertices;window.__VAST_SKIN_CHAIN__=chainPrefix+(side||"");
+ if(!worldPoints.length)return;
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(worldPoints,3));
+ const material=new THREE.PointsMaterial({color:0xffc247,size:.0045,sizeAttenuation:true,depthTest:false,transparent:true,opacity:.95});
+ skinInfluencePoints=new THREE.Points(geometry,material);skinInfluencePoints.renderOrder=20;scene.add(skinInfluencePoints)
+}
 function showBone(){if(boneAxesHelper.parent)boneAxesHelper.parent.remove(boneAxesHelper);const e=bones.get($("#bone-select").value);if(!e){clearSkinInfluencePoints();return}if(showBoneAxes)e.bone.add(boneAxesHelper);buildSkinInfluencePoints(e.bone.name);const influence=skinInfluenceEvidence(objects.arms).flatMap(m=>m.boneInfluences.filter(x=>x.bone===e.bone.name).map(x=>({mesh:m.mesh,...x})));const influenceText=influence.length?influence.map(x=>`\nSkin mesh ${x.mesh}: weight sum ${x.totalWeight}; influence samples ${x.influencedVertices}; geometry-local centroid [${x.weightedCentroid.x}, ${x.weightedCentroid.y}, ${x.weightedCentroid.z}]`).join(""):"\nNo skin-weight influence found under this exact bone name.";$("#bone-info").textContent=`${groupFor(e.bone)}\nParent: ${e.bone.parent?.name||"none"}\nRest local position: [${e.bone.position.toArray().map(fmt).join(", ")}]\nRest quaternion XYZW: [${e.rest.toArray().map(fmt).join(", ")}]${influenceText}\nFinger chain numbers are rig labels, not confirmed anatomical identities.`;fields.forEach((a,i)=>$("#bone-"+a).value=String(e.delta[i]));}
 function landmarkVector(value){if(Array.isArray(value)&&value.length===3&&value.every(Number.isFinite))return new THREE.Vector3(...value);if(value&&[value.x,value.y,value.z].every(Number.isFinite))return new THREE.Vector3(value.x,value.y,value.z);return null}
 function syncLandmarkMarkers(){const colors={ak_foregrip:0x39d98a,ak_pistol_grip:0xffb020,left_palm:0x4da6ff,right_palm:0xff5d73};for(const [name,marker]of Object.entries(landmarkMarkers)){scene.remove(marker);marker.geometry.dispose();marker.material.dispose();delete landmarkMarkers[name]}for(const [name,data]of Object.entries(landmarks)){const asset=objects[data.asset],local=landmarkVector(data.assetLocal);if(!asset||!local)continue;const marker=new THREE.Mesh(new THREE.SphereGeometry(.018,16,12),new THREE.MeshBasicMaterial({color:colors[name]||0xffffff,depthTest:false}));marker.renderOrder=10;marker.position.copy(asset.localToWorld(local));scene.add(marker);landmarkMarkers[name]=marker}}
