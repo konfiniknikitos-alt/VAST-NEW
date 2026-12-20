@@ -1,0 +1,43 @@
+name: VAST-NEW assembly scene check
+
+on:
+  pull_request:
+    paths:
+      - "viewer/assembly.html"
+      - "viewer/assembly.js"
+      - "scripts/run-assembly-check.mjs"
+      - "assets/models/**"
+      - "references/IMG_1563.jpeg"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/vast-assembly-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assembly-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout VAST-NEW
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run assembly load, pose round-trip, and screenshot checks
+        run: npm run assembly:check
+      - name: Upload assembly report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vast-new-assembly-check
+          path: assets/generated/assembly/
+          if-no-files-found: warn
+          retention-days: 14
