@@ -80,9 +80,9 @@ try {
   if (Object.keys(candidateState.evidence.bones || {}).length !== 0) {
     throw new Error("Expected an untouched baseline candidate with no edited bone rotations.");
   }
-  await fs.writeFile(path.join(output, "grip-rest-baseline-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\\n");
+  await fs.writeFile(path.join(output, "grip-rest-baseline-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
   for (const [view, filename] of [["front", "grip-rest-front.png"], ["side", "grip-rest-side.png"], ["first-person", "grip-rest-first-person.png"]]) {
-    await page.locator("[data-view=\\\""+view+"\\\"]").click();
+    await page.locator(`[data-view="${view}"]`).click();
     await page.locator("#stage canvas").screenshot({ path: path.join(output, filename) });
   }
   await page.locator("#frame").click();
