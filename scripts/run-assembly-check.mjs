@@ -140,21 +140,34 @@ try {
   }
   await page.screenshot({ path: path.join(output, "landmark-fit-candidate.png"), fullPage: true });
   await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
-  // Open the selected-bone skin overlay directly and capture a focused diagnostic frame.
-  await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=Finger_1_1R_037&skin=1", { waitUntil: "networkidle", timeout: 90000 });
-  await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
-  const selectedFinger = await page.evaluate(() => ({
-    selected: document.querySelector("#bone-select")?.value,
-    points: window.__VAST_SKIN_POINTS__ || 0,
-    chain: window.__VAST_SKIN_CHAIN__ || null,
-    error: window.__VAST_ERROR__ || null
-  }));
-  if (selectedFinger.error) throw new Error("Finger influence view failed: " + selectedFinger.error);
-  if (selectedFinger.selected !== "Finger_1_1R_037" || selectedFinger.points < 1 || selectedFinger.chain !== "Finger_1_R") {
-    throw new Error("Selected-bone skin influence overlay did not produce visible weighted vertices: " + JSON.stringify(selectedFinger));
+  // Capture each right-hand finger chain separately. Rig numbering is not treated as anatomy.
+  const fingerRoots = [
+    "Finger_1_1R_037",
+    "Finger_2_1R_034",
+    "Finger_3_1R_031",
+    "Finger_4_1R_025",
+    "Finger_5_1R_028"
+  ];
+  const fingerDiagnostics = [];
+  for (let i = 0; i < fingerRoots.length; i++) {
+    const bone = fingerRoots[i];
+    await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=" + encodeURIComponent(bone) + "&skin=1", { waitUntil: "networkidle", timeout: 90000 });
+    await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
+    const diagnostic = await page.evaluate(() => ({
+      selected: document.querySelector("#bone-select")?.value,
+      points: window.__VAST_SKIN_POINTS__ || 0,
+      chain: window.__VAST_SKIN_CHAIN__ || null,
+      error: window.__VAST_ERROR__ || null
+    }));
+    if (diagnostic.error) throw new Error("Finger influence view failed: " + diagnostic.error);
+    if (diagnostic.selected !== bone || diagnostic.points < 1 || !diagnostic.chain) {
+      throw new Error("Selected finger chain did not produce weighted vertices: " + JSON.stringify(diagnostic));
+    }
+    fingerDiagnostics.push({ bone, ...diagnostic });
+    await page.screenshot({ path: path.join(output, "finger-" + (i + 1) + "-right-skin-influence.png"), fullPage: true });
   }
-  await page.screenshot({ path: path.join(output, "finger-1-right-skin-influence.png"), fullPage: true });
-  console.log("Assembly viewer loaded both GLBs; default and fixed-root bone-calibration screenshots/evidence captured.");
+  await fs.writeFile(path.join(output, "finger-chain-diagnostics.json"), JSON.stringify(fingerDiagnostics, null, 2) + "\\n");
+  console.log("Assembly viewer loaded both GLBs; captured five separate right-hand finger-chain skin influence views.");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
