@@ -114,7 +114,7 @@ try {
   // Verify whole-hand skin influence for both sides, including arm/forearm and hand/palm chains.
   const handDiagnostics = [];
   for (const side of ["R", "L"]) {
-    const bone = side === "R" ? "Finger_1_1.R_037" : "Finger_1_1.L_017";
+    const bone = side === "R" ? "Finger_1_1R_037" : "Finger_1_1L_017";
     await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=" + encodeURIComponent(bone) + "&skin=hand&side=" + side, { waitUntil: "networkidle", timeout: 90000 });
     await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
     const diagnostic = await page.evaluate(() => ({ selected: document.querySelector("#bone-select")?.value, points: window.__VAST_SKIN_POINTS__ || 0, bones: window.__VAST_SKIN_BONES__ || [], samples: window.__VAST_SKIN_SAMPLES__ || null, error: window.__VAST_ERROR__ || null }));
