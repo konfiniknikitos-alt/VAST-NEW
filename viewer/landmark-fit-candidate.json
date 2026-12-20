@@ -1,18 +1,18 @@
 {
   "schema": "vast-static-grip-pose/v1",
-  "description": "Measured two-landmark rigid alignment baseline. This is not a finished grip and contains no finger articulation.",
+  "description": "Reset baseline: preserve the original arms wrapper and the previously accepted AK wrapper. No global arm alignment is applied. Saved points are reference markers only; subsequent fitting must be done with armature bone rotations.",
   "coordinateConvention": "Three.js/GLTF local bone axes. Root rotations are XYZ Euler degrees; translations use source GLB units; Y up. Bone rotations are local XYZ Euler-degree deltas relative to imported rest quaternions.",
   "roots": {
     "arms": {
       "position": [
-        -0.883958,
-        0.09504,
-        -0.552082
+        -0.45,
+        0,
+        0
       ],
       "rotation": [
-        159.609823,
-        -80.798791,
-        146.607011
+        0,
+        0,
+        0
       ],
       "scale": 1
     },
@@ -89,15 +89,10 @@
       }
     }
   },
-  "alignmentFit": {
-    "method": "Rigid two-point alignment (rotation + translation; no scale change).",
-    "mapping": {
-      "left_palm": "ak_foregrip",
-      "right_palm": "ak_pistol_grip"
-    },
-    "sourcePalmSeparation": 0.225316637,
-    "targetWeaponPointSeparation": 0.273750761,
-    "residualPerPoint": 0.024217,
-    "note": "The two source palm landmarks are 24.217 mm closer together than the two AK landmarks. The rigid fit centers the mismatch equally at both points. This is a geometric starting transform only; wrist/finger articulation, mesh contact and first-person visual match are not yet validated."
-  }
+  "fittingRules": [
+    "AK wrapper transform is fixed; do not modify it during hand fitting.",
+    "Arms wrapper starts at its original rest transform; do not rotate or scale the entire arm model to force contact.",
+    "Adjust the armature locally: upper arms/forearms, wrists, palms, then finger chains.",
+    "Saved landmarks are manually clicked surface references, not verified anatomical contact centers."
+  ]
 }
