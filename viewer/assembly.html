@@ -4,15 +4,16 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>VAST-NEW static grip calibration</title>
   <style>
-    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}#stage{position:absolute;inset:0}#stage canvas{display:block;touch-action:none}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}#stage{position:absolute;inset:0;touch-action:none}#stage canvas{display:block;touch-action:none}#panel-toggle{display:none;position:fixed;z-index:5;left:12px;top:12px;padding:11px 14px;background:#17283d;color:white;border:1px solid #9bb6d5;border-radius:8px;font-size:14px;touch-action:manipulation}
     #panel{position:fixed;z-index:2;left:12px;top:12px;width:min(390px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:12px;background:#111e;border:1px solid #657080;border-radius:8px}h1{font-size:16px;margin:0 0 8px}h2{font-size:13px;margin:12px 0 5px;color:#b9d7ff}.note{line-height:1.4;color:#d0d7df;margin:6px 0}.warn{color:#ffd98c}
     .row{display:grid;grid-template-columns:48px repeat(3,minmax(0,1fr));gap:5px;align-items:center;margin:4px 0}.row label{color:#c1cad4}.row input{box-sizing:border-box;width:100%;min-width:0;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}.scale{display:flex;gap:9px;align-items:center}.scale input{width:100px;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px}
     button,select{padding:6px 8px;margin:4px 3px 3px 0;background:#33445b;color:white;border:1px solid #71849e;border-radius:4px;cursor:pointer}button:disabled{opacity:.5}select{max-width:100%}#readout{white-space:pre-wrap;font:11px/1.45 ui-monospace,monospace;color:#d2dbe5;max-height:200px;overflow:auto}#bone-info{font-size:11px;color:#b8c6d5;overflow-wrap:anywhere}.bone-inputs{margin-top:6px}#reference{display:block;max-width:100%;max-height:45vh;height:auto}.compare #panel{width:min(340px,calc(100vw - 48px))}.compare #reference{position:fixed;right:12px;top:12px;z-index:4;max-width:min(38vw,500px);max-height:60vh;border:2px solid white;box-shadow:0 2px 14px #000}
+    @media(max-width:700px){#panel{display:none;left:8px;top:56px;width:calc(100vw - 40px);max-height:calc(100dvh - 68px);box-sizing:border-box}body.show-panel #panel{display:block}#panel-toggle{display:block}body.show-panel #panel-toggle{top:12px;left:auto;right:12px}body.show-panel #stage{pointer-events:none}body.show-panel #panel{pointer-events:auto}}
   </style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="stage"></div>
+<div id="stage"></div>\n<button id="panel-toggle" type="button" aria-expanded="false">Настройки</button>
 <aside id="panel">
   <h1>Static arms + AK calibration</h1>
   <p class="note">Camera: on a phone, drag one finger to orbit, pinch with two fingers to zoom, and drag with two fingers to pan. On desktop, left-drag orbits, scroll zooms, and right-drag pans. Isolated viewer. Root controls move whole assets; bone values are local XYZ Euler rotation deltas from imported GLB rest rotations, in degrees. A visual overlap or bounds do not prove hand contact. No animation or IK.</p>
@@ -31,4 +32,4 @@
   <pre id="readout"></pre>
 </aside>
 <script type="module" src="./assembly.js"></script>
-</body></html>
+<script>const panelToggle=document.getElementById("panel-toggle");panelToggle.addEventListener("click",()=>{const open=document.body.classList.toggle("show-panel");panelToggle.textContent=open?"Закрыть настройки":"Настройки";panelToggle.setAttribute("aria-expanded",String(open));});</script>\n</body></html>
