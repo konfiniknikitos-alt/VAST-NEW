@@ -103,10 +103,10 @@ try {
   if (!handSkin) throw new Error("Per-bone skin influence evidence is missing for the hand mesh Object_8.");
   const fingerInfluences = handSkin.boneInfluences || [];
   for (const chain of ["Finger_1", "Finger_2", "Finger_3", "Finger_4", "Finger_5"]) {
-    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1R_") && item.influencedVertices > 0)) {
+    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1.R_") && item.influencedVertices > 0)) {
       throw new Error("Missing measured right-hand skin influence for " + chain + ".");
     }
-    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1L_") && item.influencedVertices > 0)) {
+    if (!fingerInfluences.some(item => item.bone.startsWith(chain + "_1.L_") && item.influencedVertices > 0)) {
       throw new Error("Missing measured left-hand skin influence for " + chain + ".");
     }
   }
@@ -114,7 +114,7 @@ try {
   // Verify whole-hand skin influence for both sides, including arm/forearm and hand/palm chains.
   const handDiagnostics = [];
   for (const side of ["R", "L"]) {
-    const bone = side === "R" ? "Finger_1_1R_037" : "Finger_1_1L_017";
+    const bone = side === "R" ? "Finger_1_1.R_037" : "Finger_1_1.L_017";
     await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=" + encodeURIComponent(bone) + "&skin=hand&side=" + side, { waitUntil: "networkidle", timeout: 90000 });
     await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
     const diagnostic = await page.evaluate(() => ({ selected: document.querySelector("#bone-select")?.value, points: window.__VAST_SKIN_POINTS__ || 0, bones: window.__VAST_SKIN_BONES__ || [], samples: window.__VAST_SKIN_SAMPLES__ || null, error: window.__VAST_ERROR__ || null }));
@@ -174,11 +174,11 @@ try {
   await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
   // Capture each right-hand finger chain separately. Rig numbering is not treated as anatomy.
   const fingerRoots = [
-    "Finger_1_1R_037",
-    "Finger_2_1R_034",
-    "Finger_3_1R_031",
-    "Finger_4_1R_025",
-    "Finger_5_1R_028"
+    "Finger_1_1.R_037",
+    "Finger_2_1.R_034",
+    "Finger_3_1.R_031",
+    "Finger_4_1.R_025",
+    "Finger_5_1.R_028"
   ];
   const fingerDiagnostics = [];
   for (let i = 0; i < fingerRoots.length; i++) {
