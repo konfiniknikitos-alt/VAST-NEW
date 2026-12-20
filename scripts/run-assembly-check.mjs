@@ -140,6 +140,19 @@ try {
   }
   await page.screenshot({ path: path.join(output, "landmark-fit-candidate.png"), fullPage: true });
   await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
+  // Open the selected-bone skin overlay directly and capture a focused diagnostic frame.
+  await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&bone=Finger_1_1R_037&skin=1", { waitUntil: "networkidle", timeout: 90000 });
+  await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
+  const selectedFinger = await page.evaluate(() => ({
+    selected: document.querySelector("#bone-select")?.value,
+    points: window.__VAST_SKIN_POINTS__ || 0,
+    error: window.__VAST_ERROR__ || null
+  }));
+  if (selectedFinger.error) throw new Error("Finger influence view failed: " + selectedFinger.error);
+  if (selectedFinger.selected !== "Finger_1_1R_037" || selectedFinger.points < 1) {
+    throw new Error("Selected-bone skin influence overlay did not produce visible weighted vertices: " + JSON.stringify(selectedFinger));
+  }
+  await page.screenshot({ path: path.join(output, "finger-1-right-skin-influence.png"), fullPage: true });
   console.log("Assembly viewer loaded both GLBs; default and fixed-root bone-calibration screenshots/evidence captured.");
 } finally {
   if (browser) await browser.close();
