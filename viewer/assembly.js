@@ -35,7 +35,7 @@ function buildSkinInfluencePoints(boneName){
   if(!mesh.isSkinnedMesh||!mesh.skeleton)return;
   const boneIndices=new Set();mesh.skeleton.bones.forEach((b,index)=>{
    const sideMatch=b.name.match(/([LR])_\d+$/),isFingerBone=/^Finger_[1-5]_/.test(b.name)&&!!sideMatch,isArmChain=/^(Arm|Hand)_/.test(b.name)&&!!sideMatch,matchesSide=sideMatch?.[1]===side;
-   if(skinMode==="bone"?b.name===boneName:skinMode==="hand"?(matchesSide&&(isFingerBone||isArmChain)):(b.name.startsWith(chainPrefix)&&(!side||new RegExp(side+"_\d+$").test(b.name)))){boneIndices.add(index);window.__VAST_SKIN_BONES__.push(b.name)}
+   if(skinMode==="bone"?b.name===boneName:skinMode==="hand"?(matchesSide&&(isFingerBone||isArmChain)):(b.name.startsWith(chainPrefix)&&(!side||b.name.includes(side+"_")))){boneIndices.add(index);window.__VAST_SKIN_BONES__.push(b.name)}
   });
   if(!boneIndices.size)return;
   const pos=mesh.geometry.getAttribute("position"),indices=mesh.geometry.index,skinIndices=mesh.geometry.getAttribute("skinIndex"),weights=mesh.geometry.getAttribute("skinWeight");
