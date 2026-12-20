@@ -65,7 +65,25 @@ try {
   if (pageErrors.length) throw new Error("Browser console errors: " + pageErrors.join(" | "));
   await page.screenshot({ path: path.join(output, "assembly.png"), fullPage: true });
   await fs.writeFile(path.join(output, "assembly-evidence.json"), JSON.stringify(state.evidence, null, 2) + "\n");
-  console.log("Assembly viewer loaded both GLBs and captured screenshot/evidence.");
+
+  await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit", { waitUntil: "networkidle", timeout: 90000 });
+  await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
+  const candidateState = await page.evaluate(() => ({
+    ready: window.__VAST_READY__,
+    error: window.__VAST_ERROR__ || null,
+    evidence: window.__VAST_ASSEMBLY__ || null,
+    status: document.querySelector("#status")?.textContent || ""
+  }));
+  if (candidateState.error) throw new Error("Landmark-fit candidate failed: " + candidateState.error);
+  if (!candidateState.evidence?.assets?.arms || !candidateState.evidence?.assets?.ak) {
+    throw new Error("Candidate did not load both original GLBs.");
+  }
+  if (!candidateState.status.includes("two-point alignment baseline")) {
+    throw new Error("Candidate pose file was not loaded.");
+  }
+  await page.screenshot({ path: path.join(output, "landmark-fit-candidate.png"), fullPage: true });
+  await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
+  console.log("Assembly viewer loaded both GLBs; default and measured two-point baseline screenshots/evidence captured.");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
