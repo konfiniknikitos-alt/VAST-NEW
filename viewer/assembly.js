@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const ASSETS={arms:"/assets/models/free_fps_arms_gameready_-_rigged.glb",ak:"/assets/models/corrupted_ak%202.glb"};
-const DEFAULT={arms:{position:[-.45,0,0],rotation:[0,0,0],scale:1},ak:{position:[.45,0,0],rotation:[0,0,0],scale:1}};
+const DEFAULT={arms:{position:[-.45,0,0],rotation:[0,0,0],scale:1},ak:{position:[.45,0,0],rotation:[0,0,0],scale:0.1}};
 const $=s=>document.querySelector(s), params=new URLSearchParams(location.search), fields=["x","y","z"];
 const status=$("#status"),controls=$("#controls"),readout=$("#readout"),bones=new Map(),meta={},objects={},landmarks={},raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let captureTarget=null;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x252a32);
