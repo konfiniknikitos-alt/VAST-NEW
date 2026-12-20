@@ -92,8 +92,11 @@ try {
     throw new Error("Selected-bone axes toggle did not enter the visible state.");
   }
   const boneSelect = page.locator("#bone-select");
-  const boneName = await boneSelect.locator("option").nth(0).getAttribute("value");
-  if (!boneName) throw new Error("No selectable armature bone was exposed.");
+  await page.locator("#bone-group").selectOption("All");
+  await page.waitForFunction(() => document.querySelector("#bone-select")?.options.length > 0, { timeout: 30000 });
+  const boneName = candidateState.evidence.boneAssignments?.[0]?.name;
+  if (!boneName) throw new Error("No armature bone was reported in browser evidence.");
+  await boneSelect.selectOption(boneName);
   await boneSelect.selectOption(boneName);
   await page.locator("#bone-x").fill("7");
   await page.locator("#bone-x").dispatchEvent("input");
