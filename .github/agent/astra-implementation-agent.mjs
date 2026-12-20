@@ -98,13 +98,15 @@ async function runTool(name, args) {
 const system = `Ты — инженерный агент VAST-NEW. Выполни задачу из GitHub Issue. Ты можешь читать файлы и создавать/обновлять текстовые файлы только в allowlist. Работаешь в отдельной ветке, не в main. Запрещено менять .github/, workflow, секреты, исходные GLB/JPEG/MOV и удалять файлы. Не выдавай бинарные файлы за просмотренные. Перед правками изучи текущую структуру и существующий код, не дублируй функциональность. Сохраняй исходные модели. Реализуй конкретную задачу настолько полно, насколько возможно, добавь документацию/проверяемые тесты, если это уместно. Не выдумывай результаты тестов — CI выполнит их после PR. В конце дай краткий отчёт: изменения, важные решения, ограничения, как проверить.`;
 const messages = [{ role: "system", content: system }, { role: "user", content: TASK }];
 let finalText = "";
-for (let round = 0; round < 12; round++) {
+for (let round = 0; round < 36; round++) {
+  console.log(`Astra tool round ${round + 1}/36`);
   const message = await model(messages, tools);
   if (!message) throw new Error("Model returned no message.");
   messages.push(message);
   const calls = message.tool_calls || [];
   if (!calls.length) { finalText = message.content || ""; break; }
   for (const call of calls) {
+    console.log(`Astra tool: ${call.function.name}`);
     let result;
     try { result = await runTool(call.function.name, JSON.parse(call.function.arguments || "{}")); }
     catch (error) { result = { error: String(error.message || error) }; }
