@@ -1,0 +1,40 @@
+name: TylerTokens API smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-api:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check TylerTokens GPT-6.3 Astra
+        env:
+          TYLERTOKENS_API_KEY: ${{ secrets.TYLERTOKENS_API_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${TYLERTOKENS_API_KEY:-}" ]; then
+            echo "::error::Missing GitHub secret TYLERTOKENS_API_KEY"
+            exit 1
+          fi
+
+          response="$(curl --silent --show-error --fail-with-body \
+            https://tyler-tokens.life/v1/chat/completions \
+            -H "Authorization: Bearer ${TYLERTOKENS_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "model": "gpt-6.3-astra",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Ответь по-русски одной строкой: подтверди, что тестовый запрос к VAST-NEW получен, и укажи модель, которая обрабатывает запрос."
+                }
+              ]
+            }')"
+
+          echo "$response" | jq .
+          echo "$response" | jq -e '.choices[0].message.content' >/dev/null
+          echo "TylerTokens API test passed."
