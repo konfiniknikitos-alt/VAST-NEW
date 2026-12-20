@@ -40,3 +40,23 @@ The three extracted frames show the separate arms-and-AK assembly from side/obli
 The candidate pose file still has an empty `bones` object. The landmark entries are saved reference markers, not verified anatomical contacts. No grip rotations have been authored by this analysis. The next fitting action must use the live viewer's bone axes and observed mesh deformation; do not insert guessed rotations.
 
 Yellow skin-influence coverage is already accepted by the project owner and is out of scope for this step.
+
+
+## Rig structure verified directly from the source GLB
+
+The source arm asset was parsed directly from `assets/models/free_fps_arms_gameready_-_rigged.glb` (SHA `619fe4138ac8193eebd1f777f0c33bebe6fe775a`). This confirms the actual GLTF node names and parent chains; they include dots and therefore must not be silently substituted with normalized names when authoring a pose file.
+
+- Left chain: `Arm_1.L_02 → Arm_2.L_03 → Hand_1.L_04 → Hand_2.L_05`.
+- Right chain: `Arm_1.R_021 → Arm_2.R_022 → Hand_1.R_023 → Hand_2.R_024`.
+- Each upper-arm-to-forearm joint offset is approximately 0.34690 source units.
+- Each forearm-to-palm joint offset is approximately 0.24629 source units.
+- The wrist/hand secondary joint offset is approximately 0.0320 source units.
+- Five finger chains exist on each hand. `Finger_1` has four articulated segments and is structurally distinct from the four three-segment chains. The exact anatomical labels for chains 2–5 remain unverified and must not be guessed.
+
+The right-side trigger-hand candidates are the right arm chain and its five finger chains; the left-side support-hand candidates are the corresponding left chains. This is now grounded in the source GLTF hierarchy, not inferred from screenshot labels.
+
+## AK mesh structure verified directly from the source GLB
+
+The source AK asset was parsed directly from `assets/models/corrupted_ak 2.glb` (SHA `60421c495bde27839d805b742da51831e3e49ff9`). It contains four mesh nodes (`Object_2` through `Object_5`) and four corresponding mesh primitives. The viewer's saved marker names `Object_3` (pistol grip) and `Object_4` (handguard) still require a direct surface/render check before their contact patches can be treated as measured.
+
+This structural pass does not create or claim a grip pose. The candidate `bones` object remains empty until a measured target/contact fit is validated in the browser.
