@@ -145,7 +145,8 @@ try {
   await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
   const selectedFinger = await page.evaluate(() => ({
     selected: document.querySelector("#bone-select")?.value,
-    points: window.__VAST_SKIN_POINTS__ || 0,\n    chain: window.__VAST_SKIN_CHAIN__ || null,
+    points: window.__VAST_SKIN_POINTS__ || 0,
+    chain: window.__VAST_SKIN_CHAIN__ || null,
     error: window.__VAST_ERROR__ || null
   }));
   if (selectedFinger.error) throw new Error("Finger influence view failed: " + selectedFinger.error);
