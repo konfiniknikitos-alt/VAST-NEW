@@ -30,12 +30,12 @@ function populateBoneSelect(){const group=$("#bone-group").value||"All",select=$
 function clearSkinInfluencePoints(){if(skinInfluencePoints){scene.remove(skinInfluencePoints);skinInfluencePoints.geometry.dispose();skinInfluencePoints.material.dispose();skinInfluencePoints=null}}
 function buildSkinInfluencePoints(boneName){
  clearSkinInfluencePoints();window.__VAST_SKIN_POINTS__=0;window.__VAST_SKIN_BONES__=[];window.__VAST_SKIN_SAMPLES__={originalVertices:0,surfaceSamples:0,perMesh:[]};if(!showSkinInfluence)return;
- const match=boneName.match(/^(Finger_\\d+)_.*([LR])_\\d+$/),chainPrefix=match?match[1]+"_":boneName,side=params.get("side")||match?.[2]||null,skinMode=params.get("skin"),worldPoints=[],sampleThreshold=.08,subdivisions=3;
+ const match=boneName.match(/^(Finger_\d+)_.*([LR])_\d+$/),chainPrefix=match?match[1]+"_":boneName,side=params.get("side")||match?.[2]||null,skinMode=params.get("skin"),worldPoints=[],sampleThreshold=.08,subdivisions=3;
  objects.arms.traverse(mesh=>{
   if(!mesh.isSkinnedMesh||!mesh.skeleton)return;
   const boneIndices=new Set();mesh.skeleton.bones.forEach((b,index)=>{
-   const sideMatch=b.name.match(/([LR])_\\d+$/),isFingerBone=/^Finger_[1-5]_/.test(b.name)&&!!sideMatch,isArmChain=/^(Arm|Hand)_/.test(b.name)&&!!sideMatch,matchesSide=sideMatch?.[1]===side;
-   if(skinMode==="bone"?b.name===boneName:skinMode==="hand"?(matchesSide&&(isFingerBone||isArmChain)):(b.name.startsWith(chainPrefix)&&(!side||new RegExp(side+"_\\d+$").test(b.name)))){boneIndices.add(index);window.__VAST_SKIN_BONES__.push(b.name)}
+   const sideMatch=b.name.match(/([LR])_\d+$/),isFingerBone=/^Finger_[1-5]_/.test(b.name)&&!!sideMatch,isArmChain=/^(Arm|Hand)_/.test(b.name)&&!!sideMatch,matchesSide=sideMatch?.[1]===side;
+   if(skinMode==="bone"?b.name===boneName:skinMode==="hand"?(matchesSide&&(isFingerBone||isArmChain)):(b.name.startsWith(chainPrefix)&&(!side||new RegExp(side+"_\d+$").test(b.name)))){boneIndices.add(index);window.__VAST_SKIN_BONES__.push(b.name)}
   });
   if(!boneIndices.size)return;
   const pos=mesh.geometry.getAttribute("position"),indices=mesh.geometry.index,skinIndices=mesh.geometry.getAttribute("skinIndex"),weights=mesh.geometry.getAttribute("skinWeight");
