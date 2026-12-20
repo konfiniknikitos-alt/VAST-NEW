@@ -28,7 +28,7 @@
       <div class="section"><h2>Optional bone pose adjustment</h2><label class="control"><span>Bone (from loaded skeleton)</span><select id="bone"><option value="">No bones found</option></select></label>
         <div class="controls" id="boneControls"></div><small>Euler adjustments are local to the selected bone, in degrees. This is a manual posing aid; no IK or anatomical validation is implied.</small>
       </div>
-      <div class="section"><h2>Pose iteration</h2><div class="pose-actions"><button id="savePose">Download current transforms as JSON</button><button id="loadPoseButton">Load pose JSON</button></div><input id="poseFile" type="file" accept="application/json,.json" hidden><small>Pose files are iteration checkpoints, not an assertion that the grip is correct.</small></div>
+      <div class="section"><h2>Pose iteration</h2><div class="pose-actions"><button id="exportPose">Download current transforms as JSON</button><button id="loadPoseButton">Load pose JSON</button></div><input id="poseFile" type="file" accept="application/json,.json" hidden><small>Pose files are iteration checkpoints, not an assertion that the grip is correct.</small></div>
       <div class="section"><h2>Loaded asset inspection</h2><div id="inspection">Waiting for both GLBs…</div></div>
     </aside>
   </main>
