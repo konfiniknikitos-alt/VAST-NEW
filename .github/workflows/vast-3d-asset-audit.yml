@@ -1,0 +1,40 @@
+name: VAST-NEW 3D asset audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout VAST-NEW
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Inspect both GLB assets and render six views each
+        run: npm run audit:3d
+
+      - name: Upload audit report and renders
+        uses: actions/upload-artifact@v4
+        with:
+          name: vast-new-3d-asset-audit
+          path: audit-output/
+          if-no-files-found: error
+          retention-days: 14
