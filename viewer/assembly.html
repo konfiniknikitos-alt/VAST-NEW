@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>VAST-NEW static grip calibration</title>
   <style>
-    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}#stage{position:absolute;inset:0}#stage canvas{display:block}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}#stage{position:absolute;inset:0}#stage canvas{display:block;touch-action:none}
     #panel{position:fixed;z-index:2;left:12px;top:12px;width:min(390px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:12px;background:#111e;border:1px solid #657080;border-radius:8px}h1{font-size:16px;margin:0 0 8px}h2{font-size:13px;margin:12px 0 5px;color:#b9d7ff}.note{line-height:1.4;color:#d0d7df;margin:6px 0}.warn{color:#ffd98c}
     .row{display:grid;grid-template-columns:48px repeat(3,minmax(0,1fr));gap:5px;align-items:center;margin:4px 0}.row label{color:#c1cad4}.row input{box-sizing:border-box;width:100%;min-width:0;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}.scale{display:flex;gap:9px;align-items:center}.scale input{width:100px;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px}
     button,select{padding:6px 8px;margin:4px 3px 3px 0;background:#33445b;color:white;border:1px solid #71849e;border-radius:4px;cursor:pointer}button:disabled{opacity:.5}select{max-width:100%}#readout{white-space:pre-wrap;font:11px/1.45 ui-monospace,monospace;color:#d2dbe5;max-height:200px;overflow:auto}#bone-info{font-size:11px;color:#b8c6d5;overflow-wrap:anywhere}.bone-inputs{margin-top:6px}#reference{display:block;max-width:100%;max-height:45vh;height:auto}.compare #panel{width:min(340px,calc(100vw - 48px))}.compare #reference{position:fixed;right:12px;top:12px;z-index:4;max-width:min(38vw,500px);max-height:60vh;border:2px solid white;box-shadow:0 2px 14px #000}
@@ -15,7 +15,7 @@
 <div id="stage"></div>
 <aside id="panel">
   <h1>Static arms + AK calibration</h1>
-  <p class="note">Camera: drag with left mouse button to orbit, scroll to zoom, drag with right mouse button to pan. Isolated viewer. Root controls move whole assets; bone values are local XYZ Euler rotation deltas from imported GLB rest rotations, in degrees. A visual overlap or bounds do not prove hand contact. No animation or IK.</p>
+  <p class="note">Camera: on a phone, drag one finger to orbit, pinch with two fingers to zoom, and drag with two fingers to pan. On desktop, left-drag orbits, scroll zooms, and right-drag pans. Isolated viewer. Root controls move whole assets; bone values are local XYZ Euler rotation deltas from imported GLB rest rotations, in degrees. A visual overlap or bounds do not prove hand contact. No animation or IK.</p>
   <div id="status">Loading original GLBs…</div><div id="controls"></div>
   <h2>Armature bone pose</h2><p class="note">Groups use actual bone names and hierarchy parent links, not an assumption from L/R alone. Evidence export includes world-space bone positions/orientations and per-mesh world bounds. These measurements help locate candidate contacts but do not prove a grip; mesh-side identity still requires visual verification.</p>
   <div><label for="bone-group">Group </label><select id="bone-group"></select></div>
