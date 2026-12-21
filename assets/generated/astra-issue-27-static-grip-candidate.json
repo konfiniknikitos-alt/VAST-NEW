@@ -2,37 +2,36 @@
   "schema": "vast-static-grip-pose/v1",
   "name": "ASTRA Issue 27 — static two-handed grip candidate (partial, unverified)",
   "candidateStatus": "unverified-static-partial-grip",
-  "description": "Reproducible, exploratory local-rotation candidate for the existing isolated assembly viewer. This is not a measured or visually verified grip. It articulates one known segment from each Finger_1 chain only; no complete finger wrap is claimed.",
-  "coordinateConvention": "Three.js/GLTF coordinates, Y up. Root position values are in the existing viewer/source asset units. Root rotations and bone rotation deltas are XYZ Euler degrees. Bone deltas are post-multiplied onto imported rest quaternions (rest * EulerXYZ delta), matching viewer/assembly.js setBoneDelta(). No source geometry, bind pose, animation, or IK is changed.",
+  "description": "Partial exploratory pose for the existing isolated assembly viewer. Arm bone identifiers match the exact dotted names documented from the source GLB hierarchy. Only one known Finger_1 segment on each hand is articulated; the full grip is not solved or visually verified.",
+  "coordinateConvention": "Three.js/GLTF coordinates, Y up. Root positions are in the existing viewer/source asset units. Root rotations and bone rotation deltas are XYZ Euler degrees. Bone deltas are post-multiplied onto imported rest quaternions (rest * EulerXYZ delta), matching viewer/assembly.js setBoneDelta(). No source geometry, bind pose, animation, or IK is changed.",
   "roots": {
     "arms": { "position": [-0.45, 0, 0], "rotation": [0, 0, 0], "scale": 1 },
     "ak": { "position": [-0.466269, 0.304564, -0.23204], "rotation": [0, 180, 0], "scale": 0.1 }
   },
   "bones": {
-    "Arm_2R_022": { "rotationDeltaEulerXYZDegrees": [0, 0, 8], "note": "Exploratory forearm local rotation; not measured or visually tuned." },
-    "Hand_1R_023": { "rotationDeltaEulerXYZDegrees": [0, 0, -12], "note": "Exploratory palm/wrist local rotation; pistol-grip placement and contact unverified." },
-    "Finger_1_1R_037": { "rotationDeltaEulerXYZDegrees": [22, 0, 0], "note": "Known first segment of the right-side Finger_1 chain. Skin influence is reported in existing rig analysis; exact anatomy/axis/contact are not visually verified." },
-    "Arm_2L_03": { "rotationDeltaEulerXYZDegrees": [0, 0, -8], "note": "Exploratory forearm local rotation; not measured or visually tuned." },
-    "Hand_1L_04": { "rotationDeltaEulerXYZDegrees": [0, 0, 12], "note": "Exploratory palm/wrist local rotation; fore-end placement and contact unverified." },
-    "Finger_1_1L_017": { "rotationDeltaEulerXYZDegrees": [22, 0, 0], "note": "Known first segment of the left-side Finger_1 chain. Skin influence is reported in existing rig analysis; exact anatomy/axis/contact are not visually verified." }
+    "Arm_2.R_022": { "rotationDeltaEulerXYZDegrees": [0, 0, 8], "note": "Exploratory forearm local rotation; exact source bone name. Not measured or visually tuned." },
+    "Hand_1.R_023": { "rotationDeltaEulerXYZDegrees": [0, 0, -12], "note": "Exploratory palm/wrist local rotation; exact source bone name. Placement and contact unverified." },
+    "Finger_1_1R_037": { "rotationDeltaEulerXYZDegrees": [22, 0, 0], "note": "Known first segment of the right-side Finger_1 chain from existing rig analysis. Likely thumb, not author-confirmed; axis and rendered curl are unverified." },
+    "Arm_2.L_03": { "rotationDeltaEulerXYZDegrees": [0, 0, -8], "note": "Exploratory forearm local rotation; exact source bone name. Not measured or visually tuned." },
+    "Hand_1.L_04": { "rotationDeltaEulerXYZDegrees": [0, 0, 12], "note": "Exploratory palm/wrist local rotation; exact source bone name. Placement and contact unverified." },
+    "Finger_1_1L_017": { "rotationDeltaEulerXYZDegrees": [22, 0, 0], "note": "Known first segment of the left-side Finger_1 chain from existing rig analysis. Likely thumb, not author-confirmed; axis and rendered curl are unverified." }
   },
   "rigEvidence": {
-    "rightArmChain": ["Arm_1R_021", "Arm_2R_022", "Hand_1R_023", "Hand_2R_024"],
-    "leftArmChain": ["Arm_1L_02", "Arm_2L_03", "Hand_1L_04", "Hand_2L_05"],
-    "rightKnownFingerSegment": "Finger_1_1R_037",
-    "leftKnownFingerSegment": "Finger_1_1L_017",
-    "source": "Existing references/ARM-RIG-FINGER-ANALYSIS.md and viewer/assembly.js rig/audit evidence. Side assignment is consistent with the documented mirrored chains and side-specific skin influence; suffixes alone are not treated as proof.",
-    "limits": "The rig analysis documents chain counts and parentage, but does not enumerate all remaining segment names in this editing context. No names for unverified finger segments have been fabricated. Finger_1 is only a likely thumb inference, not author-confirmed anatomy."
+    "leftArmChain": ["Arm_1.L_02", "Arm_2.L_03", "Hand_1.L_04", "Hand_2.L_05"],
+    "rightArmChain": ["Arm_1.R_021", "Arm_2.R_022", "Hand_1.R_023", "Hand_2.R_024"],
+    "knownFingerSegments": ["Finger_1_1R_037", "Finger_1_1L_017"],
+    "source": "Existing references/GRIP-REFERENCE-VISUAL-ANALYSIS.md documents exact dotted arm hierarchy names from GLTF node inspection; references/ARM-RIG-FINGER-ANALYSIS.md documents the first Finger_1 segment names and skinning evidence. Side assignments are recorded from those existing hierarchy/skin evidence sources, not inferred from suffixes alone.",
+    "limits": "No complete finger-chain segment list or visual chain-to-anatomy verification is claimed here. Finger_1 is only a likely-thumb inference; exact local axis response and contact are unverified."
   },
   "coordinateNotes": [
-    "The wrapper transforms above are the existing viewer calibration values, reproduced here so the candidate can be loaded independently; they are not measured hand-to-weapon contact transforms.",
-    "AK local landmark and palm surface-marker values in prior audit artifacts are not contact landmarks and are intentionally not represented as verified contacts here.",
-    "Rotations are exploratory offsets, not anatomical measurements. No visual capture or screenshot review was available in this execution."
+    "Wrapper transforms reproduce existing viewer calibration values; they are not newly measured hand-to-weapon contact transforms.",
+    "Bone rotations are exploratory offsets, not anatomical measurements. No browser-rendered screenshot was available for review in this execution.",
+    "AK mesh names/markers do not establish measured contact patches; no speculative contact landmarks are added."
   ],
   "limitations": [
-    "No genuine rendered screenshot was captured or inspected; alignment with references/IMG_1563.jpeg and rendered left/right anatomy are unverified.",
-    "Only one segment per Finger_1 chain is articulated. Remaining fingers and distal chain segments are untouched, so a wrapped/supporting grip is not established.",
-    "Visible palm contact at the AK fore-end or pistol grip, trigger clearance, intersections, wrist continuity, elbow plausibility, and composition are unverified.",
-    "This is a partial candidate, not an accepted/successful grip. Review first-person, front, and side views in the existing viewer before use."
+    "No genuine rendered screenshot was captured or inspected; alignment with references/IMG_1563.jpeg and rendered anatomy are unverified.",
+    "Only one segment per Finger_1 chain is articulated. Remaining fingers and distal segments are untouched; complete wrap/support is not established.",
+    "Palm contact at the fore-end or pistol grip, trigger clearance, mesh intersections, wrist continuity, elbow plausibility, and first-person composition are unverified.",
+    "This is an unverified partial candidate, not an accepted or successful grip."
   ]
 }
