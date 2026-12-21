@@ -144,66 +144,6 @@ function findRigBone(prefix,side){
  const entry=[...bones.entries()].find(([name])=>name.replaceAll(".","").startsWith(prefix+side+"_"));
  return entry?.[1]||null;
 }
-function solveHandTarget(side,targetArray){
- const upper=findRigBone("Arm_1",side),fore=findRigBone("Arm_2",side),wrist=findRigBone("Hand_1",side),palm=findRigBone("Hand_2",side);
- if(!upper||!fore||!wrist||!palm)throw new Error("Missing "+side+" arm chain for IK");
- const target=new THREE.Vector3(...targetArray),worldPos=o=>o.getWorldPosition(new THREE.Vector3());
- // Hand_2 is the palm pivot; Hand_1 is the wrist joint upstream of it.
- // Solving to Hand_1 leaves the palm offset uncontrolled and can put the wrist on target
- // while the visible hand remains away from the weapon.
- const shoulder=worldPos(upper.bone),elbow=worldPos(fore.bone),hand=worldPos(palm.bone);
- const upperLength=shoulder.distanceTo(elbow),foreLength=elbow.distanceTo(hand);
- if(upperLength<1e-5||foreLength<1e-5)throw new Error("Invalid "+side+" arm segment lengths");
- const axis=target.clone().sub(shoulder),distance=axis.length();
- if(distance<1e-5)throw new Error("Invalid "+side+" IK target");
- axis.normalize();
- // Keep elbows below the weapon line. The imported rest pose flares both elbows sideways;
- // preserving that pole reproduces the bad flare even when the wrist target is exact.
- const pole=new THREE.Vector3(0,-1,0);
- pole.addScaledVector(axis,-pole.dot(axis));
- if(pole.lengthSq()<1e-8){
-  const fallback=new THREE.Vector3(0,0,1);
-  pole.copy(fallback.addScaledVector(axis,-fallback.dot(axis)));
- }
- pole.normalize();
- const reach=Math.min(upperLength+foreLength-1e-5,Math.max(Math.abs(upperLength-foreLength)+1e-5,distance));
- const along=(upperLength*upperLength-foreLength*foreLength+reach*reach)/(2*reach);
- const height=Math.sqrt(Math.max(0,upperLength*upperLength-along*along));
- const desiredElbow=shoulder.clone().addScaledVector(axis,along).addScaledVector(pole,height);
- const desiredHand=shoulder.clone().addScaledVector(axis,reach);
- const rotateSegment=(entry,child,desiredVector)=>{
-  entry.bone.updateWorldMatrix(true,true);child.updateWorldMatrix(true,true);
-  const origin=worldPos(entry.bone),current=worldPos(child).sub(origin),desired=desiredVector.clone();
-  if(current.lengthSq()<1e-10||desired.lengthSq()<1e-10)return;
-  const worldDelta=new THREE.Quaternion().setFromUnitVectors(current.normalize(),desired.normalize());
-  const parent=entry.bone.parent,parentWorld=parent?parent.getWorldQuaternion(new THREE.Quaternion()):new THREE.Quaternion();
-  const localDelta=parentWorld.clone().invert().multiply(worldDelta).multiply(parentWorld);
-  entry.bone.quaternion.premultiply(localDelta).normalize();
-  entry.bone.updateWorldMatrix(true,true);
- };
- rotateSegment(upper,fore.bone,desiredElbow.clone().sub(shoulder));
- rotateSegment(fore,palm.bone,desiredHand.clone().sub(desiredElbow));
- const actual=worldPos(palm.bone),error=actual.distanceTo(target);
- for(const entry of [upper,fore]){
-  const delta=entry.rest.clone().invert().multiply(entry.bone.quaternion);
-  const euler=new THREE.Euler().setFromQuaternion(delta,"XYZ");
-  entry.delta=[euler.x,euler.y,euler.z].map(THREE.MathUtils.radToDeg).map(fmt);
- }
- return{side,target:vec(target),end:vec(actual),error:fmt(error),elbow:vec(worldPos(fore.bone)),method:"two-bone-analytic-pole",segmentLengths:{upper:fmt(upperLength),forearm:fmt(foreLength)},reachable:distance<=upperLength+foreLength};
-}
-function autoFitGrip(){
- const grip=landmarks.ak_pistol_grip?.world,foregrip=landmarks.ak_foregrip?.world;
- if(!grip||!foregrip)throw new Error("AK grip landmarks are missing");
- // Palm pivots are placed just behind/below the manually marked weapon surfaces.
- const rightTarget=[grip.x-0.018,grip.y-0.012,grip.z-0.028];
- const leftTarget=[foregrip.x-0.006,foregrip.y-0.030,foregrip.z+0.012];
- const result=[solveHandTarget("R",rightTarget),solveHandTarget("L",leftTarget)];
- sync();
- status.textContent="IK first-pass applied · right error "+result[0].error+" m · left error "+result[1].error+" m. Finger curl and palm orientation still require fitting.";
- window.__VAST_IK_RESULT__=result;
- return result;
-}
-
 function measureContactSurfaces(){
  scene.updateMatrixWorld(true);
  const sides={R:sampleHandSurfacePointsBySide(objects.arms,"R"),L:sampleHandSurfacePointsBySide(objects.arms,"L")};
