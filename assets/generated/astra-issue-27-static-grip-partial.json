@@ -1,0 +1,76 @@
+{
+  "schema": "vast-static-grip-pose/v1",
+  "name": "ASTRA Issue 27 — evidence-bounded static grip candidate (partial)",
+  "status": "PARTIAL — reproducible rest-pose baseline; no grip/contact pose is claimed or visually verified.",
+  "description": "Best honest candidate from the available recorded evidence. Preserves the existing assembly wrapper calibration and imported armature rest pose. The bones object is empty intentionally: the evidence available here does not contain measured local target rotations or surface-contact fits, and inventing Euler values would violate the no-blind-rotations requirement. Import this JSON in the existing assembly viewer to reproduce this exact baseline; use candidate=landmark-fit when retaining the viewer's locked root calibration.",
+  "coordinateConvention": "Three.js/GLTF coordinates, Y up. Root rotations are XYZ Euler degrees; root translations retain the existing viewer's source-coordinate convention and have not been interpreted as physical units. Bone local rotation deltas, when present, are XYZ Euler degrees post-multiplied onto imported rest quaternions. Quaternion serialization uses [x,y,z,w]. No bone deltas are prescribed by this partial candidate.",
+  "roots": {
+    "arms": {
+      "position": [-0.45, 0, 0],
+      "rotation": [0, 0, 0],
+      "scale": 1
+    },
+    "ak": {
+      "position": [-0.466269, 0.304564, -0.23204],
+      "rotation": [0, 180, 0],
+      "scale": 0.1
+    }
+  },
+  "bones": {},
+  "identifiedRigChains": {
+    "triggerSideRight": [
+      "Arm_1.R_021",
+      "Arm_2.R_022",
+      "Hand_1.R_023",
+      "Hand_2.R_024",
+      "Finger_1_1R_037",
+      "Finger_2_1R_034",
+      "Finger_3_1R_031",
+      "Finger_4_1R_025",
+      "Finger_5_1R_028"
+    ],
+    "supportSideLeft": [
+      "Arm_1.L_02",
+      "Arm_2.L_03",
+      "Hand_1.L_04",
+      "Hand_2.L_05",
+      "Finger_1_1L_017"
+    ],
+    "identityNote": "Right/left assignment follows the recorded source-Gltf hierarchy and side-specific skin-weight analysis, not screen position or an unverified inference from a generic L/R label. Finger_1 is structurally the likely thumb; exact anatomy for Finger_2 through Finger_5 is unverified. Other left finger segment names are deliberately not fabricated."
+  },
+  "landmarks": {
+    "ak_foregrip": {
+      "asset": "ak",
+      "mesh": "Object_4",
+      "assetLocal": {"x": 0.023207, "y": 9.404135, "z": 1.284749},
+      "world": {"x": -0.46859, "y": 1.244977, "z": -0.360515},
+      "status": "Previously captured reference marker; not a verified hand contact point."
+    },
+    "ak_pistol_grip": {
+      "asset": "ak",
+      "mesh": "Object_3",
+      "assetLocal": {"x": -0.136772, "y": 9.229909, "z": -1.442518},
+      "world": {"x": -0.452592, "y": 1.227555, "z": -0.087788},
+      "status": "Previously captured reference marker; not a verified hand contact point."
+    },
+    "left_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {"x": -0.110338, "y": 1.126536, "z": -0.507728},
+      "world": {"x": -0.560338, "y": 1.126536, "z": -0.507728},
+      "status": "Previously captured reference marker; not a verified contact or anatomical palm center."
+    },
+    "right_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {"x": 0.107642, "y": 1.160457, "z": -0.553572},
+      "world": {"x": -0.342358, "y": 1.160457, "z": -0.553572},
+      "status": "Previously captured reference marker; not a verified contact or anatomical palm center."
+    }
+  },
+  "limitations": [
+    "No articulated grip pose is encoded: hand contact, finger curl and natural elbow alignment remain unverified.",
+    "Recorded evidence identifies the hierarchy, skinning and candidate landmark coordinates but does not provide reviewed browser screenshots or measured per-bone target rotations.",
+    "The armature has articulated hand/finger bones and separate side-specific hand skinning; the available evidence does not establish that rig limitations prevent a grip. A visual fit must be made in the existing viewer before claiming failure or success."
+  ]
+}
