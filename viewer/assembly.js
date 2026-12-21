@@ -137,7 +137,7 @@ function nearestSurfaceSummary(targetPoints,handPoints){
  }
  distances.sort((a,b)=>a.distance-b.distance);
  const ds=distances.map(x=>x.distance),pct=q=>ds.length?ds[Math.min(ds.length-1,Math.floor((ds.length-1)*q))]:null;
- return{sampleCount:distances.length,min:ds[0]??null,p10:pct(.1),median:pct(.5),p90:pct(.9),closestPairs:distances.slice(0,12)};
+ return{sampleCount:distances.length,min:ds[0]??null,p10:pct(.1),median:pct(.5),p90:pct(.9),withinDistance:Object.fromEntries([.01,.02,.05,.1].map(limit=>[`${Math.round(limit*100)}cm`,{sampleCount:ds.filter(d=>d<=limit).length,ratio:ds.length?fmt(ds.filter(d=>d<=limit).length/ds.length):0}])),closestPairs:distances.slice(0,12)};
 }
 
 function findRigBone(prefix,side){
