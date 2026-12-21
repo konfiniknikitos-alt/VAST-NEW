@@ -2,7 +2,7 @@
   "schema": "vast-static-grip-pose/v1",
   "name": "ASTRA Issue 27 — measured-anchor partial candidate",
   "status": "PARTIAL — reproducible wrapper calibration and recorded landmark anchors; no articulated grip or verified surface contact is claimed.",
-  "description": "Uses the existing viewer landmark-fit candidate's wrapper transforms and saved landmark coordinates. Bone rotations are empty intentionally: the available evidence records no reviewed target rotations or validated hand-to-weapon contacts. Importing reproduces the recorded baseline, not a completed grip.",
+  "description": "Uses the existing viewer landmark-fit candidate's wrapper transforms and saved landmark coordinates. Bone rotations are empty intentionally: no reviewed target rotations or validated hand-to-weapon contacts are available in this execution. Importing reproduces the recorded baseline, not a completed grip.",
   "coordinateConvention": "Three.js/GLTF coordinates, Y up. Root rotations are XYZ Euler degrees; translations are in source GLB coordinate units as stored by the viewer and are not interpreted as physical measurements. Bone rotation deltas, if later supplied, are XYZ Euler degrees relative to imported rest quaternions. Quaternion components, if used by a tool, are [x,y,z,w]. No local bone deltas are prescribed here.",
   "roots": {
     "arms": {"position": [-0.45, 0, 0], "rotation": [0, 0, 0], "scale": 1},
@@ -15,16 +15,11 @@
     "left_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": [-0.110338, 1.126536, -0.507728], "world": [-0.560338, 1.126536, -0.507728]},
     "right_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": [0.107642, 1.160457, -0.553572], "world": [-0.342358, 1.160457, -0.553572]}
   },
-  "identifiedRigChains": {
-    "right": ["Arm_1.R_021", "Arm_2.R_022", "Hand_1.R_023", "Hand_2.R_024", "Finger_1_1R_037"],
-    "left": ["Arm_1.L_02", "Arm_2.L_03", "Hand_1.L_04", "Hand_2.L_05", "Finger_1_1L_017"],
-    "identityNote": "Side assignments follow recorded source-GLTF hierarchy/skin-weight evidence rather than L/R labels or rendered screen position. The listed names are only the exact names available in the inspected evidence; they are not a complete finger hierarchy."
-  },
-  "landmarkCaveat": "These are existing viewer-recorded reference points, described by the source candidate as manually clicked surface references, not verified anatomical contact centers. The arm and weapon points are not evidence of intersection/contact.",
+  "landmarkCaveat": "These are existing viewer-recorded reference points, described by the source candidate as manually clicked surface references, not verified anatomical contact centers. Arm/weapon point proximity is not proof of intersection or contact.",
   "limitations": [
     "No forearm, wrist, palm, or finger rotations are encoded; the required articulated right-hand pistol-grip and left-hand fore-end grip are not achieved by this file.",
-    "Recorded landmark locations do not define target bone rotations, per-bone axes, contact tolerances, or verified surface fit.",
-    "The available evidence does not prove an armature limitation; specific failure attribution requires visual inspection of the source rig in the viewer.",
-    "Front/side/first-person browser screenshots and comparison against the JPEG have not been captured or independently reviewed in this execution."
+    "The exact bone hierarchy, side-to-mesh assignment, bone axes and local rotation conventions were not available for independent inspection in this execution; exact bone names and rotations are intentionally not fabricated.",
+    "The recorded landmarks do not define target bone rotations, contact tolerances, or verified surface fit.",
+    "No front/side/first-person browser screenshots or visual comparison against the JPEG were captured and independently reviewed in this execution."
   ]
 }
