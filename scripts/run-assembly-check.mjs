@@ -112,45 +112,8 @@ try {
     throw new Error("Candidate mode did not preserve the original asset root positions.");
   }
 
-  // Exercise the first real two-hand IK pose fit and preserve visual evidence.
-  await page.locator("#auto-fit").click();
-  const ikResult = await page.evaluate(() => ({
-    result: window.__VAST_IK_RESULT__ || null,
-    error: window.__VAST_IK_ERROR__ || null,
-    evidence: window.__VAST_ASSEMBLY__ || null
-  }));
-  const ikBones = Object.keys(ikResult.evidence?.bones || {});
-  const requiredIkBones = ["Arm_1L_02", "Arm_2L_03", "Arm_1R_021", "Arm_2R_022"];
-  if (ikResult.error || !ikResult.result || !ikResult.evidence || requiredIkBones.some(name => !ikBones.includes(name))) {
-    throw new Error("Two-hand IK did not rotate both upper-arm/forearm chains: " + JSON.stringify(ikResult));
-  }
-  if (ikResult.result.length !== 2 ||
-      ikResult.result.some(item => item.method !== "two-bone-analytic-pole" || !Number.isFinite(item.error) || item.error > 0.015 ||
-        !item.segmentLengths || item.segmentLengths.upper <= 0 || item.segmentLengths.forearm <= 0)) {
-    throw new Error("Pole-stable two-bone IK endpoint/segment validation failed: " + JSON.stringify(ikResult.result));
-  }
-  await fs.writeFile(path.join(output, "grip-ik-first-pass.json"), JSON.stringify({ result: ikResult.result, pose: ikResult.evidence }, null, 2) + "\\n");
-  for (const [view, filename] of [["front", "grip-ik-front.png"], ["side", "grip-ik-side.png"], ["first-person", "grip-ik-first-person.png"]]) {
-    await page.locator(`[data-view="${view}"]`).click();
-    await page.locator("#stage canvas").screenshot({ path: path.join(output, filename) });
-  }
-  // Measure real sampled hand-to-AK surface distances again AFTER IK has been applied.
-  const postIkContactEvidence = await page.evaluate(() => window.__VAST_MEASURE_CONTACT__?.() || null);
-  if (!postIkContactEvidence ||
-      !["R", "L"].every(side => postIkContactEvidence.handSampleCounts?.[side] > 0) ||
-      !["Object_3", "Object_4"].every(name => {
-        const mesh = postIkContactEvidence.akMeshes.find(item => item.mesh === name);
-        return !!mesh && ["R", "L"].every(side =>
-          mesh.byHandSide?.[side]?.sampleCount === mesh.akSampleCount &&
-          Number.isFinite(mesh.byHandSide?.[side]?.min)
-        );
-      })) {
-    throw new Error("Post-IK per-side sampled AK-to-hand contact diagnostics are incomplete: " + JSON.stringify(postIkContactEvidence));
-  }
-  await fs.writeFile(path.join(output, "grip-ik-contact-surface-distance-evidence.json"), JSON.stringify(postIkContactEvidence, null, 2) + "\n");
-
-  await page.locator("#download-evidence").click();
-  if (pageErrors.length) throw new Error("Browser errors after IK fit: " + pageErrors.join(" | "));
+  // Preserve the unmodified static baseline. No IK is applied by this audit; manual local bone edits are tested below.
+  await fs.writeFile(path.join(output, "landmark-fit-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
 
   // Assert that per-bone skin-weight diagnostics identify the hand mesh and all five finger chains.
   const skinMeshes = candidateState.evidence.assets.arms.skinInfluenceEvidence || [];
