@@ -147,32 +147,44 @@ function findRigBone(prefix,side){
 function solveHandTarget(side,targetArray){
  const upper=findRigBone("Arm_1",side),fore=findRigBone("Arm_2",side),wrist=findRigBone("Hand_1",side),palm=findRigBone("Hand_2",side);
  if(!upper||!fore||!wrist||!palm)throw new Error("Missing "+side+" arm chain for IK");
- const target=new THREE.Vector3(...targetArray),joints=[wrist.bone,fore.bone,upper.bone],end=palm.bone;
- const worldPos=o=>o.getWorldPosition(new THREE.Vector3());
- let error=Infinity;
- for(let pass=0;pass<48;pass++){
-  for(const joint of joints){
-   joint.updateWorldMatrix(true,false);end.updateWorldMatrix(true,false);
-   const origin=worldPos(joint),from=worldPos(end).sub(origin),to=target.clone().sub(origin);
-   if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)continue;
-   from.normalize();to.normalize();
-   const qWorld=new THREE.Quaternion().setFromUnitVectors(from,to);
-   const angle=2*Math.acos(THREE.MathUtils.clamp(Math.abs(qWorld.w),-1,1));
-   if(angle>0.42)qWorld.slerp(new THREE.Quaternion(),1-0.42/angle);
-   const parent=joint.parent, parentWorld=parent?parent.getWorldQuaternion(new THREE.Quaternion()):new THREE.Quaternion();
-   const localDelta=parentWorld.clone().invert().multiply(qWorld).multiply(parentWorld);
-   joint.quaternion.premultiply(localDelta).normalize();
-   joint.updateWorldMatrix(true,true);
-  }
-  error=worldPos(end).distanceTo(target);
-  if(error<0.008)break;
+ const target=new THREE.Vector3(...targetArray),worldPos=o=>o.getWorldPosition(new THREE.Vector3());
+ const shoulder=worldPos(upper.bone),elbow=worldPos(fore.bone),hand=worldPos(wrist.bone);
+ const upperLength=shoulder.distanceTo(elbow),foreLength=elbow.distanceTo(hand);
+ if(upperLength<1e-5||foreLength<1e-5)throw new Error("Invalid "+side+" arm segment lengths");
+ const axis=target.clone().sub(shoulder),distance=axis.length();
+ if(distance<1e-5)throw new Error("Invalid "+side+" IK target");
+ axis.normalize();
+ // Preserve the imported elbow bend plane (pole) instead of letting CCD flip the elbow around the weapon.
+ const pole=elbow.clone().sub(shoulder).addScaledVector(axis,-elbow.clone().sub(shoulder).dot(axis));
+ if(pole.lengthSq()<1e-8){
+  const fallback=new THREE.Vector3(0,0,1);
+  pole.copy(fallback.addScaledVector(axis,-fallback.dot(axis)));
  }
+ pole.normalize();
+ const reach=Math.min(upperLength+foreLength-1e-5,Math.max(Math.abs(upperLength-foreLength)+1e-5,distance));
+ const along=(upperLength*upperLength-foreLength*foreLength+reach*reach)/(2*reach);
+ const height=Math.sqrt(Math.max(0,upperLength*upperLength-along*along));
+ const desiredElbow=shoulder.clone().addScaledVector(axis,along).addScaledVector(pole,height);
+ const desiredHand=shoulder.clone().addScaledVector(axis,reach);
+ const rotateSegment=(entry,child,desiredVector)=>{
+  entry.bone.updateWorldMatrix(true,true);child.updateWorldMatrix(true,true);
+  const origin=worldPos(entry.bone),current=worldPos(child).sub(origin),desired=desiredVector.clone();
+  if(current.lengthSq()<1e-10||desired.lengthSq()<1e-10)return;
+  const worldDelta=new THREE.Quaternion().setFromUnitVectors(current.normalize(),desired.normalize());
+  const parent=entry.bone.parent,parentWorld=parent?parent.getWorldQuaternion(new THREE.Quaternion()):new THREE.Quaternion();
+  const localDelta=parentWorld.clone().invert().multiply(worldDelta).multiply(parentWorld);
+  entry.bone.quaternion.premultiply(localDelta).normalize();
+  entry.bone.updateWorldMatrix(true,true);
+ };
+ rotateSegment(upper,fore.bone,desiredElbow.clone().sub(shoulder));
+ rotateSegment(fore,wrist.bone,desiredHand.clone().sub(desiredElbow));
+ const actual=worldPos(wrist.bone),error=actual.distanceTo(target);
  for(const entry of [upper,fore,wrist]){
   const delta=entry.rest.clone().invert().multiply(entry.bone.quaternion);
   const euler=new THREE.Euler().setFromQuaternion(delta,"XYZ");
   entry.delta=[euler.x,euler.y,euler.z].map(THREE.MathUtils.radToDeg).map(fmt);
  }
- return{side,target:vec(target),end:vec(worldPos(end)),error:fmt(error)};
+ return{side,target:vec(target),end:vec(actual),error:fmt(error),elbow:vec(worldPos(fore.bone)),method:"two-bone-analytic-pole",segmentLengths:{upper:fmt(upperLength),forearm:fmt(foreLength)},reachable:distance<=upperLength+foreLength};
 }
 function autoFitGrip(){
  const grip=landmarks.ak_pistol_grip?.world,foregrip=landmarks.ak_foregrip?.world;
