@@ -147,7 +147,7 @@ try {
       })) {
     throw new Error("Post-IK per-side sampled AK-to-hand contact diagnostics are incomplete: " + JSON.stringify(postIkContactEvidence));
   }
-  await fs.writeFile(path.join(output, "grip-ik-contact-surface-distance-evidence.json"), JSON.stringify(postIkContactEvidence, null, 2) + "\\n");
+  await fs.writeFile(path.join(output, "grip-ik-contact-surface-distance-evidence.json"), JSON.stringify(postIkContactEvidence, null, 2) + "\n");
 
   await page.locator("#download-evidence").click();
   if (pageErrors.length) throw new Error("Browser errors after IK fit: " + pageErrors.join(" | "));
