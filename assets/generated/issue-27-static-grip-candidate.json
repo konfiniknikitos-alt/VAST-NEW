@@ -1,0 +1,71 @@
+{
+  "schema": "vast-static-grip-pose/v1",
+  "name": "issue-27-measured-static-grip-candidate-partial",
+  "description": "Reproducible partial candidate based only on the existing viewer's measured wrapper transforms and manually captured landmark evidence. This is a measured alignment baseline, NOT a posed or verified two-handed grip: no bone rotations are prescribed because no trustworthy visual/geometry inspection was available to choose them without guessing.",
+  "candidateStatus": "partial-unposed-baseline-contact-unverified",
+  "coordinateConvention": "Three.js/GLTF scene coordinates, Y up. Wrapper position arrays are scene units and wrapper Euler arrays are degrees in XYZ order. The arms wrapper uses the existing viewer baseline; the AK wrapper uses the existing viewer calibrated transform. Bone entries, if added by a later evidence-backed fit, are local XYZ Euler-degree deltas post-multiplied onto the imported rest quaternion. Quaternion arrays in viewer exports are [x,y,z,w]. Landmark assetLocal values are source-mesh coordinates; world values are viewer scene coordinates. The AK root scale 0.1 is an existing viewer setting, not a unit conversion inferred from asset bounds.",
+  "rigIdentityEvidence": {
+    "leftHandParent": "Hand_1L_04",
+    "leftHandParentParent": "Arm_2L_03",
+    "rightHandParent": "Hand_1R_023",
+    "rightHandParentParent": "Arm_2R_022",
+    "fingerChainEvidence": [
+      "Finger_2_1R_034",
+      "Finger_3_1R_031",
+      "Finger_4_1R_025",
+      "Finger_5_1R_028",
+      "Finger_1_1R_037"
+    ],
+    "identityCaveat": "The rig evidence establishes L/R through hierarchy and spatially mirrored chains. Finger_1 is likely the thumb from its distinct weighted-centroid position, not author metadata; identities of chains 2-5 are unresolved. Listed finger names are evidence identifiers, not prescribed posed bones."
+  },
+  "roots": {
+    "arms": {
+      "position": [-0.45, 0, 0],
+      "rotation": [0, 0, 0],
+      "scale": 1
+    },
+    "ak": {
+      "position": [-0.466269, 0.304564, -0.23204],
+      "rotation": [0, 180, 0],
+      "scale": 0.1
+    }
+  },
+  "bones": {},
+  "landmarks": {
+    "ak_foregrip": {
+      "asset": "ak",
+      "mesh": "Object_4",
+      "assetLocal": {"x": 0.023207, "y": 9.404135, "z": 1.284749},
+      "world": {"x": -0.46859, "y": 1.244977, "z": -0.360515},
+      "meaning": "Previously manually captured fore-end surface marker; not a proven hand contact point."
+    },
+    "ak_pistol_grip": {
+      "asset": "ak",
+      "mesh": "Object_3",
+      "assetLocal": {"x": -0.136772, "y": 9.229909, "z": -1.442518},
+      "world": {"x": -0.452592, "y": 1.227555, "z": -0.087788},
+      "meaning": "Previously manually captured pistol-grip surface marker; not a proven hand contact point."
+    },
+    "left_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {"x": -0.110338, "y": 1.126536, "z": -0.507728},
+      "world": {"x": -0.560338, "y": 1.126536, "z": -0.507728},
+      "meaning": "Previously manually captured surface marker; not established as palm center/contact."
+    },
+    "right_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {"x": 0.107642, "y": 1.160457, "z": -0.553572},
+      "world": {"x": -0.342358, "y": 1.160457, "z": -0.553572},
+      "meaning": "Previously manually captured surface marker; not established as palm center/contact."
+    }
+  },
+  "fittingRules": [
+    "Treat captured landmarks as surface references only; do not infer anatomical centers or contact from proximity or bounds.",
+    "Preserve the existing wrapper transforms while fitting hand/wrist/forearm rotations locally.",
+    "Do not infer finger anatomy for chains Finger_2 through Finger_5 from labels alone.",
+    "The viewer pose format requires rotationDeltaEulerXYZDegrees per named bone; this partial preset intentionally has no bone rotations rather than invented measurements.",
+    "A human/operator must inspect browser renders and actual hand/weapon surfaces, then record the pose and screenshots before claiming contact."
+  ]
+}
