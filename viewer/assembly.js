@@ -148,7 +148,10 @@ function solveHandTarget(side,targetArray){
  const upper=findRigBone("Arm_1",side),fore=findRigBone("Arm_2",side),wrist=findRigBone("Hand_1",side),palm=findRigBone("Hand_2",side);
  if(!upper||!fore||!wrist||!palm)throw new Error("Missing "+side+" arm chain for IK");
  const target=new THREE.Vector3(...targetArray),worldPos=o=>o.getWorldPosition(new THREE.Vector3());
- const shoulder=worldPos(upper.bone),elbow=worldPos(fore.bone),hand=worldPos(wrist.bone);
+ // Hand_2 is the palm pivot; Hand_1 is the wrist joint upstream of it.
+ // Solving to Hand_1 leaves the palm offset uncontrolled and can put the wrist on target
+ // while the visible hand remains away from the weapon.
+ const shoulder=worldPos(upper.bone),elbow=worldPos(fore.bone),hand=worldPos(palm.bone);
  const upperLength=shoulder.distanceTo(elbow),foreLength=elbow.distanceTo(hand);
  if(upperLength<1e-5||foreLength<1e-5)throw new Error("Invalid "+side+" arm segment lengths");
  const axis=target.clone().sub(shoulder),distance=axis.length();
@@ -179,9 +182,9 @@ function solveHandTarget(side,targetArray){
   entry.bone.updateWorldMatrix(true,true);
  };
  rotateSegment(upper,fore.bone,desiredElbow.clone().sub(shoulder));
- rotateSegment(fore,wrist.bone,desiredHand.clone().sub(desiredElbow));
- const actual=worldPos(wrist.bone),error=actual.distanceTo(target);
- for(const entry of [upper,fore,wrist]){
+ rotateSegment(fore,palm.bone,desiredHand.clone().sub(desiredElbow));
+ const actual=worldPos(palm.bone),error=actual.distanceTo(target);
+ for(const entry of [upper,fore]){
   const delta=entry.rest.clone().invert().multiply(entry.bone.quaternion);
   const euler=new THREE.Euler().setFromQuaternion(delta,"XYZ");
   entry.delta=[euler.x,euler.y,euler.z].map(THREE.MathUtils.radToDeg).map(fmt);
