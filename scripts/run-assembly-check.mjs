@@ -110,11 +110,18 @@ try {
   if (!candidateState.evidence?.assets?.arms || !candidateState.evidence?.assets?.ak) {
     throw new Error("Candidate did not load both original GLBs.");
   }
-  if (!candidateState.status.includes("candidate mode: AK and asset roots locked")) {
-    throw new Error("Candidate mode did not enable the fixed-root calibration state.");
+  if (!candidateState.status.includes("grip-candidate mode: wrapper transforms loaded from preset and remain editable")) {
+    throw new Error("Candidate mode did not load the editable wrapper-calibration state.");
   }
-  if (candidateState.evidence.roots.arms.position.some((v, i) => Math.abs(v - [-0.45, 0, 0][i]) > 1e-6) || candidateState.evidence.roots.ak.position.some((v, i) => Math.abs(v - [-0.466269, 0.304564, -0.23204][i]) > 1e-6)) {
-    throw new Error("Candidate mode did not preserve the original asset root positions.");
+  for (const name of ["arms", "ak"]) {
+    const expected = candidatePreset.roots?.[name];
+    const actual = candidateState.evidence.roots?.[name];
+    if (!expected || !actual ||
+        expected.position.some((v, i) => Math.abs(v - actual.position[i]) > 1e-6) ||
+        expected.rotation.some((v, i) => Math.abs(v - actual.rotation[i]) > 1e-6) ||
+        Math.abs(expected.scale - actual.scale) > 1e-6) {
+      throw new Error("Candidate mode did not apply the preset wrapper transform for " + name + ".");
+    }
   }
 
   // Preserve the unmodified static baseline. No IK is applied by this audit; manual local bone edits are tested below.
