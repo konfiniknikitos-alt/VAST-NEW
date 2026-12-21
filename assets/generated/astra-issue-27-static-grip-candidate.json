@@ -2,60 +2,62 @@
   "schema": "vast-static-grip-pose/v1",
   "name": "ASTRA Issue 27 — exploratory two-hand static grip candidate",
   "candidateStatus": "unverified-exploratory-partial-grip",
-  "description": "Non-zero, importable local bone rotation candidate for browser review. This is not a measured fit and does not claim hand-to-AK contact. It preserves the existing fixed wrapper transforms and uses only exact arm/hand bone names recorded in repository rig hierarchy evidence. Values are conservative trial offsets, not measured anatomical angles.",
-  "coordinateConvention": "Three.js/GLTF coordinates, Y up. Roots use the established landmark-fit candidate unchanged. Bone rotationDeltaEulerXYZDegrees are local XYZ Euler-degree deltas post-multiplied onto each imported rest quaternion (the existing assembly viewer convention). Quaternion values, if exported by the viewer, are [x,y,z,w]. No source-unit interpretation, root adjustment, animation, IK, or geometry change is made.",
+  "description": "Non-zero importable local rotation deltas for review in the existing isolated assembly viewer. This is an exploratory candidate, not a measured fit, and does not claim hand-to-AK contact. No wrapper transforms are altered from the existing landmark-fit baseline.",
+  "coordinateConvention": "Three.js/GLTF coordinates, Y up. Bone rotationDeltaEulerXYZDegrees are local XYZ Euler-degree deltas post-multiplied onto each imported rest quaternion, matching viewer/assembly.js setBoneDelta(). Quaternion deltas exported by the viewer are [x,y,z,w]. Roots remain exactly those in viewer/landmark-fit-candidate.json; no animation, IK, source-unit inference, or geometry modification.",
   "roots": {
     "arms": {"position": [-0.45, 0, 0], "rotation": [0, 0, 0], "scale": 1},
     "ak": {"position": [-0.466269, 0.304564, -0.23204], "rotation": [0, 180, 0], "scale": 0.1}
   },
   "bones": {
-    "Arm_2.R_022": {
+    "Arm_2R_022": {
       "rotationDeltaEulerXYZDegrees": [0, 0, 8],
-      "rationale": "Small exploratory forearm adjustment to begin aligning the right wrist toward the trigger-side hand position while retaining the fixed arms root.",
-      "uncertainty": "Axis direction and resulting wrist displacement have not been visually checked in a rendered posed scene; not a measured anatomical alignment."
+      "rationale": "Small exploratory right forearm twist in local Z, paired with right palm/finger deltas as an initial grip-shaping attempt.",
+      "uncertainty": "Trial value only; rendered axis direction and wrist displacement are not inspected, and this is not a measured anatomical rotation."
     },
-    "Hand_1.R_023": {
+    "Hand_1R_023": {
       "rotationDeltaEulerXYZDegrees": [0, 0, -12],
-      "rationale": "Exploratory right wrist/palm orientation adjustment toward a closed pistol-grip hold.",
-      "uncertainty": "No verified contact patch or local-axis visual inspection; trigger clearance and palm orientation are unknown."
+      "rationale": "Exploratory right wrist/palm orientation offset toward a closed pistol-grip hold.",
+      "uncertainty": "No verified contact patch or local-axis visual inspection; trigger clearance, palm orientation, and intersections are unconfirmed."
     },
-    "Hand_2.R_024": {
+    "Finger_1_1R_037": {
+      "rotationDeltaEulerXYZDegrees": [22, 0, 0],
+      "rationale": "Initial flexion trial for the exact first right-hand finger-chain bone confirmed by the existing browser audit to influence the hand mesh.",
+      "uncertainty": "The audit confirms skin influence, not anatomy/axis semantics or contact. This single chain does not constitute a complete curled hand."
+    },
+    "Arm_2L_03": {
       "rotationDeltaEulerXYZDegrees": [0, 0, -8],
-      "rationale": "Small continuation of the right hand orientation adjustment at the secondary hand joint.",
-      "uncertainty": "Does not articulate finger chains and cannot establish a wrap around the pistol grip."
+      "rationale": "Small exploratory support-side forearm twist paired with support palm/finger deltas.",
+      "uncertainty": "Trial value only; rendered axis direction and wrist displacement are not inspected, and this is not a measured anatomical rotation."
     },
-    "Arm_2.L_03": {
-      "rotationDeltaEulerXYZDegrees": [0, 0, -8],
-      "rationale": "Small exploratory support-side forearm adjustment toward the fore-end marker while preserving both wrapper transforms.",
-      "uncertainty": "The sign is a trial delta in the documented local XYZ convention, not a measured fit; resulting alignment/intersections are unreviewed."
-    },
-    "Hand_1.L_04": {
+    "Hand_1L_04": {
       "rotationDeltaEulerXYZDegrees": [0, 0, 12],
       "rationale": "Exploratory support wrist/palm orientation adjustment for an under-fore-end hand position.",
-      "uncertainty": "No verified contact patch or local-axis visual inspection; palm underside placement is unconfirmed."
+      "uncertainty": "No verified contact patch or local-axis visual inspection; palm underside placement and collisions are unconfirmed."
     },
-    "Hand_2.L_05": {
-      "rotationDeltaEulerXYZDegrees": [0, 0, 8],
-      "rationale": "Small continuation of the support-hand orientation adjustment at the secondary hand joint.",
-      "uncertainty": "Does not articulate finger chains and cannot establish a wrap around the fore-end."
+    "Finger_1_1L_017": {
+      "rotationDeltaEulerXYZDegrees": [22, 0, 0],
+      "rationale": "Initial flexion trial for the exact first left-hand finger-chain bone confirmed by the existing browser audit to influence the hand mesh.",
+      "uncertainty": "The audit confirms skin influence, not anatomy/axis semantics or contact. This single chain does not constitute a complete curled hand."
     }
   },
   "rigIdentityEvidence": {
-    "rightArmChain": ["Arm_1.R_021", "Arm_2.R_022", "Hand_1.R_023", "Hand_2.R_024"],
-    "leftArmChain": ["Arm_1.L_02", "Arm_2.L_03", "Hand_1.L_04", "Hand_2.L_05"],
-    "evidence": "Exact dotted GLTF node names and parent chains as recorded in references/GRIP-REFERENCE-VISUAL-ANALYSIS.md. Side assignment derives from the documented hierarchy and mirrored chains, not suffix-only inference.",
-    "fingerLimitation": "This preset intentionally omits finger bones: available notes contain conflicting normalized versus exact dotted name spellings and do not establish exact full segment names for the source hierarchy. Do not infer names or claim fingers are curled."
+    "rightArmChain": ["Arm_1R_021", "Arm_2R_022", "Hand_1R_023", "Hand_2R_024"],
+    "leftArmChain": ["Arm_1L_02", "Arm_2L_03", "Hand_1L_04", "Hand_2L_05"],
+    "rightFingerSegment": "Finger_1_1R_037",
+    "leftFingerSegment": "Finger_1_1L_017",
+    "evidence": "Exact bone spellings are used by viewer/assembly.js and scripts/run-assembly-check.mjs; the existing browser check specifically asserts nonzero right/left skin influence for these finger chain prefixes and arm/hand chains. R/L identity follows the audit's mirrored bone-chain and skin-side diagnostic convention, not suffix-only inference.",
+    "fingerLimitation": "Only one audited first-segment name per hand is used. The other four finger-chain segment names and anatomical identities are not added from inference; their articulation is absent."
   },
   "landmarks": {
-    "ak_foregrip": {"asset": "ak", "mesh": "Object_4", "assetLocal": [0.023207, 9.404135, 1.284749], "world": [-0.46859, 1.244977, -0.360515], "meaning": "Previously recorded surface marker, not verified hand contact."},
-    "ak_pistol_grip": {"asset": "ak", "mesh": "Object_3", "assetLocal": [-0.136772, 9.229909, -1.442518], "world": [-0.452592, 1.227555, -0.087788], "meaning": "Previously recorded surface marker, not verified hand contact."},
-    "left_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": [-0.110338, 1.126536, -0.507728], "world": [-0.560338, 1.126536, -0.507728], "meaning": "Previously recorded surface marker, not verified anatomical center or contact."},
-    "right_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": [0.107642, 1.160457, -0.553572], "world": [-0.342358, 1.160457, -0.553572], "meaning": "Previously recorded surface marker, not verified anatomical center or contact."}
+    "ak_foregrip": {"asset": "ak", "mesh": "Object_4", "assetLocal": {"x": 0.023207, "y": 9.404135, "z": 1.284749}, "world": {"x": -0.46859, "y": 1.244977, "z": -0.360515}, "meaning": "Existing surface marker only; not verified hand contact."},
+    "ak_pistol_grip": {"asset": "ak", "mesh": "Object_3", "assetLocal": {"x": -0.136772, "y": 9.229909, "z": -1.442518}, "world": {"x": -0.452592, "y": 1.227555, "z": -0.087788}, "meaning": "Existing surface marker only; not verified hand contact."},
+    "left_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": {"x": -0.110338, "y": 1.126536, "z": -0.507728}, "world": {"x": -0.560338, "y": 1.126536, "z": -0.507728}, "meaning": "Existing mesh surface marker only; not a verified anatomical center/contact."},
+    "right_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": {"x": 0.107642, "y": 1.160457, "z": -0.553572}, "world": {"x": -0.342358, "y": 1.160457, "z": -0.553572}, "meaning": "Existing mesh surface marker only; not a verified anatomical center/contact."}
   },
   "limitations": [
-    "Pose deltas are exploratory non-zero values, not measured rotations; rendered deformation has not been inspected in this execution.",
-    "No finger articulation is included, so a credible wrapped grip is not established.",
-    "Palm-to-weapon contact, wrist/arm naturalness, collisions, first-person composition, and reference similarity remain unverified.",
-    "No browser screenshots, CI artifact, browser check, or 3D audit was produced in this execution. Import this JSON in viewer/assembly.html and review first-person, front, and side views before treating it as a usable candidate."
+    "Rotation values are small trial offsets selected without inspecting posed rendered geometry or bone axes; they are not measured angles.",
+    "Only one finger segment per hand is articulated, so wrapped grips are not established.",
+    "Palm-to-weapon contact, wrist/arm naturalness, collisions, first-person composition, and similarity to references/IMG_1563.jpeg are unverified.",
+    "This execution did not run Playwright or produce screenshots/CI artifacts; load this JSON via the existing viewer pose import and review front, side, and first-person views before use."
   ]
 }
