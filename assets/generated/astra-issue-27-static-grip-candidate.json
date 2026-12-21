@@ -1,0 +1,65 @@
+{
+  "schema": "vast-static-grip-pose/v1",
+  "name": "ASTRA Issue 27 — static two-handed grip candidate (rejected, unverified here)",
+  "candidateStatus": "rejected-by-supplied-visual-review",
+  "description": "Preserved exploratory starting pose from assembly run 132. The issue reports that human review of its genuine screenshots found the pose unacceptable; this agent cannot access or visually inspect the image artifact, so makes no new pose or contact claim.",
+  "coordinateConvention": "Three.js/GLTF coordinates, Y up. Root positions are in the existing viewer/source asset units. Root rotations and bone rotation deltas are XYZ Euler degrees. Bone deltas are post-multiplied onto imported rest quaternions (rest * EulerXYZ delta), matching viewer/assembly.js setBoneDelta(). No source geometry, bind pose, animation, or IK is changed.",
+  "roots": {
+    "arms": {
+      "position": [-0.45, 0, 0],
+      "rotation": [0, 0, 0],
+      "scale": 1
+    },
+    "ak": {
+      "position": [-0.466269, 0.304564, -0.23204],
+      "rotation": [0, 180, 0],
+      "scale": 0.1
+    }
+  },
+  "bones": {
+    "Arm_2R_022": {
+      "rotationDeltaEulerXYZDegrees": [0, 0, 8],
+      "note": "Exploratory forearm local rotation; exact GLB bone name. Not measured or visually tuned."
+    },
+    "Hand_1R_023": {
+      "rotationDeltaEulerXYZDegrees": [0, 0, -12],
+      "note": "Exploratory palm/wrist local rotation; exact GLB bone name. Placement and contact unverified."
+    },
+    "Finger_1_1R_037": {
+      "rotationDeltaEulerXYZDegrees": [22, 0, 0],
+      "note": "Known first segment of the right-side Finger_1 chain. Likely thumb, not author-confirmed; axis and rendered curl are unverified."
+    },
+    "Arm_2L_03": {
+      "rotationDeltaEulerXYZDegrees": [0, 0, -8],
+      "note": "Exploratory forearm local rotation; exact GLB bone name. Not measured or visually tuned."
+    },
+    "Hand_1L_04": {
+      "rotationDeltaEulerXYZDegrees": [0, 0, 12],
+      "note": "Exploratory palm/wrist local rotation; exact GLB bone name. Placement and contact unverified."
+    },
+    "Finger_1_1L_017": {
+      "rotationDeltaEulerXYZDegrees": [22, 0, 0],
+      "note": "Known first segment of the left-side Finger_1 chain. Likely thumb, not author-confirmed; axis and rendered curl are unverified."
+    }
+  },
+  "rigEvidence": {
+    "leftArmChain": ["Arm_1L_02", "Arm_2L_03", "Hand_1L_04", "Hand_2L_05"],
+    "rightArmChain": ["Arm_1R_021", "Arm_2R_022", "Hand_1R_023", "Hand_2R_024"],
+    "knownFingerSegments": ["Finger_1_1R_037", "Finger_1_1L_017"],
+    "source": "Existing references/GRIP-REFERENCE-VISUAL-ANALYSIS.md documents exact dotted arm hierarchy names from GLTF node inspection; references/ARM-RIG-FINGER-ANALYSIS.md documents the first Finger_1 segment names and skinning evidence. Side assignments are recorded from those hierarchy/skin evidence sources, not inferred from suffixes alone.",
+    "limits": "No complete finger-chain segment list or visual chain-to-anatomy verification is claimed here. Finger_1 is only a likely-thumb inference; exact local axis response and contact are unverified."
+  },
+  "coordinateNotes": [
+    "Wrapper transforms are the existing baseline calibration, not newly measured hand-to-weapon contact transforms. No root or bone values were changed in this follow-up because the rendered artifact could not be inspected by this agent.",
+    "The issue supplies genuine screenshot artifact https://github.com/konfiniknikitos-alt/VAST-NEW/actions/runs/50929403025/artifacts/17493755588 and reports human visual review: first-person hold unacceptable, front shows a vertical AK between widely separated arms/hands with no visible wraps, side shows an arm extending past/away from the weapon, and no contact landmarks were captured. These are reported observations, not this agent's independent pixel review.",
+    "AK mesh names/markers do not establish measured contact patches; no speculative contact landmarks are added.",
+    "Bone identifiers were corrected against the browser-exported GLB skeleton evidence from assembly run 131."
+  ],
+  "limitations": [
+    "This candidate is explicitly rejected by the supplied visual review and is not a usable two-handed grip.",
+    "No new first-person/front/side screenshots were captured or personally reviewed in this execution; the agent has no image-artifact or browser access. The run 132 screenshot links are evidence of rendering, not evidence of acceptance.",
+    "Only one segment per Finger_1 chain is articulated. Remaining fingers and distal segments are untouched; complete wrap/support is not established.",
+    "Palm contact at fore-end or pistol grip, trigger clearance, mesh intersections, wrist continuity, elbow plausibility, and first-person composition remain unverified by this agent.",
+    "A targeted transform/pose correction cannot be responsibly selected without inspecting rendered pixels/local axes. No angle or contact landmark is inferred from the issue text."
+  ]
+}

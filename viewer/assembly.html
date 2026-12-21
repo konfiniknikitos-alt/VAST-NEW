@@ -1,29 +1,35 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>VAST-NEW static grip assembly</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>VAST-NEW static grip calibration</title>
   <style>
-    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}
-    #stage{position:absolute;inset:0}#panel{position:fixed;z-index:2;left:12px;top:12px;width:min(370px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:12px;background:#111e;border:1px solid #657080;border-radius:8px}
-    h1{font-size:16px;margin:0 0 8px}h2{font-size:13px;margin:12px 0 5px;color:#b9d7ff}.note{line-height:1.4;color:#d0d7df;margin:6px 0}
-    .row{display:grid;grid-template-columns:42px repeat(3,1fr);gap:5px;align-items:center;margin:4px 0}.row label{color:#c1cad4}.row input{box-sizing:border-box;width:100%;min-width:0;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}
-    .scale{display:grid;grid-template-columns:42px 1fr;gap:5px;margin:4px 0}.scale input{box-sizing:border-box;width:100%;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}
-    button{padding:6px 9px;margin:5px 4px 3px 0;background:#33445b;color:white;border:1px solid #71849e;border-radius:4px;cursor:pointer}#readout{white-space:pre-wrap;font:11px/1.45 ui-monospace,monospace;color:#d2dbe5}#status{color:#ffd98c}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#20242b;color:#e8edf2;font:13px system-ui,sans-serif}#stage{position:absolute;inset:0;touch-action:none}#stage canvas{display:block;touch-action:none}#panel-toggle{display:none;position:fixed;z-index:5;left:12px;top:12px;padding:11px 14px;background:#17283d;color:white;border:1px solid #9bb6d5;border-radius:8px;font-size:14px;touch-action:manipulation}
+    #panel{position:fixed;z-index:2;left:12px;top:12px;width:min(390px,calc(100vw - 48px));max-height:calc(100vh - 48px);overflow:auto;padding:12px;background:#111e;border:1px solid #657080;border-radius:8px}h1{font-size:16px;margin:0 0 8px}h2{font-size:13px;margin:12px 0 5px;color:#b9d7ff}.note{line-height:1.4;color:#d0d7df;margin:6px 0}.warn{color:#ffd98c}
+    .row{display:grid;grid-template-columns:48px repeat(3,minmax(0,1fr));gap:5px;align-items:center;margin:4px 0}.row label{color:#c1cad4}.row input{box-sizing:border-box;width:100%;min-width:0;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px;font:12px ui-monospace,monospace}.scale{display:flex;gap:9px;align-items:center}.scale input{width:100px;padding:5px;background:#252a32;color:white;border:1px solid #596273;border-radius:4px}
+    button,select{padding:6px 8px;margin:4px 3px 3px 0;background:#33445b;color:white;border:1px solid #71849e;border-radius:4px;cursor:pointer}button:disabled{opacity:.5}select{max-width:100%}#readout{white-space:pre-wrap;font:11px/1.45 ui-monospace,monospace;color:#d2dbe5;max-height:200px;overflow:auto}#bone-info{font-size:11px;color:#b8c6d5;overflow-wrap:anywhere}.bone-inputs{margin-top:6px}#reference{display:block;max-width:100%;max-height:45vh;height:auto}.compare #panel{width:min(340px,calc(100vw - 48px))}.compare #reference{position:fixed;right:12px;top:12px;z-index:4;max-width:min(38vw,500px);max-height:60vh;border:2px solid white;box-shadow:0 2px 14px #000}
+    @media(max-width:700px){#panel{display:none;left:8px;top:56px;width:calc(100vw - 40px);max-height:calc(100dvh - 68px);box-sizing:border-box}body.show-panel #panel{display:block}#panel-toggle{display:block}body.show-panel #panel-toggle{top:12px;left:auto;right:12px}body.show-panel #stage{pointer-events:none}body.show-panel #panel{pointer-events:auto}}
   </style>
-  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"}}</script>
 </head>
 <body>
-  <div id="stage"></div>
-  <aside id="panel">
-    <h1>Static assembly diagnostics</h1>
-    <p class="note">Inspection/calibration scene only. The default display stages the unmodified assets apart using their measured bounds; it is not a grip pose. Native GLB units are retained (initial uniform scale 1).</p>
-    <div id="status">Loading original GLBs…</div>
-    <div id="controls"></div>
-    <button id="frame">Frame scene</button><button id="download" disabled>Download pose evidence JSON</button><button id="copy" disabled>Copy pose URL</button>
-    <div id="readout"></div>
-  </aside>
-  <script type="module" src="/viewer/assembly.js"></script>
-</body>
-</html>
+<div id="stage"></div>\n<button id="panel-toggle" type="button" aria-expanded="false">Настройки</button>
+<aside id="panel">
+  <h1>Static arms + AK calibration</h1>
+  <p class="note">Camera: on a phone, drag one finger to orbit, pinch with two fingers to zoom, and drag with two fingers to pan. On desktop, left-drag orbits, scroll zooms, and right-drag pans. Isolated viewer. In candidate mode, wrapper transforms are loaded from the preset and remain editable for isolated viewer calibration. These transforms do not modify the source GLB assets. Bone values are local XYZ Euler rotation deltas from imported GLB rest rotations, in degrees. A visual overlap or bounds do not prove hand contact. Static calibration uses only local armature bone rotations; no IK or animation is applied.</p>
+  <div id="status">Loading original GLBs…</div><div id="controls"></div>
+  <h2>Armature bone pose</h2><p class="note warn">Candidate mode: wrapper transforms are loaded from the preset and remain editable. Adjust local bone rotations to refine the grip.</p><p class="note">Groups use actual bone names and hierarchy parent links, not an assumption from L/R alone. Evidence export includes world-space bone positions/orientations and per-mesh world bounds. These measurements help locate candidate contacts but do not prove a grip; mesh-side identity still requires visual verification.</p>
+  <div><label for="bone-group">Group </label><select id="bone-group"></select></div>
+  <div><label for="bone-select">Bone </label><select id="bone-select"></select></div>
+  <div id="bone-info"></div><button id="axes-toggle" type="button">Показать оси выбранной кости</button><button id="skin-toggle" type="button">Показать область влияния кожи</button><p class="note">Жёлтые точки показывают вершины, на которые влияет вся цепочка выбранного пальца (все её сегменты), а не только одна кость. Это диагностическая визуализация skin weights, не точки контакта с оружием.</p><p class="note">Оси X/Y/Z отображаются в локальном пространстве выбранной кости; поворот осей следует за текущей позой.</p>
+  <div class="row bone-inputs"><label>delta°</label><input id="bone-x" type="number" step="1" aria-label="bone rotation delta X degrees"><input id="bone-y" type="number" step="1" aria-label="bone rotation delta Y degrees"><input id="bone-z" type="number" step="1" aria-label="bone rotation delta Z degrees"></div>
+  <h2>Contact landmark capture</h2><p class="note">Choose a semantic point, then click the corresponding visible model surface. Saved points include asset-local and world coordinates. They are manual measurements, not automatic contact validation.</p><select id="landmark-target"><option value="ak_foregrip">AK · fore-end support point</option><option value="ak_pistol_grip">AK · pistol-grip point</option><option value="left_palm">Arms · left palm contact</option><option value="right_palm">Arms · right palm contact</option></select><button id="frame-arms">Frame arms</button><button id="frame-ak">Frame AK</button><button id="capture-landmark">Capture point: click model</button><button id="clear-landmarks">Clear landmarks</button><div id="landmark-status" class="note">No landmarks captured.</div><ul id="landmark-list" class="note" style="margin:4px 0 8px;padding-left:20px"><li>Loading saved landmarks…</li></ul>
+  <h2>Views, pose file and evidence</h2>
+  <button data-view="front">Front</button><button data-view="side">Side</button><button data-view="first-person">First-person</button><button id="frame">Frame</button>
+<button id="reset">Reset rest pose</button><button id="download" disabled>Export pose JSON</button><button id="download-evidence" disabled>Export full diagnostics JSON</button><button id="import">Import pose JSON</button><input id="pose-file" type="file" accept="application/json,.json" hidden><button id="copy" disabled>Copy pose URL</button>
+  <button id="compare">Toggle reference overlay</button>
+  <details><summary>Reference: IMG_1563.jpeg</summary><img id="reference" src="../references/IMG_1563.jpeg" alt="Reference image IMG_1563.jpeg"></details>
+  <pre id="readout"></pre>
+</aside>
+<script type="module" src="./assembly.js"></script>
+<script>const panelToggle=document.getElementById("panel-toggle");panelToggle.addEventListener("click",()=>{const open=document.body.classList.toggle("show-panel");panelToggle.textContent=open?"Закрыть настройки":"Настройки";panelToggle.setAttribute("aria-expanded",String(open));});</script>\n</body></html>

@@ -1,0 +1,98 @@
+{
+  "schema": "vast-static-grip-pose/v1",
+  "description": "Reset baseline: preserve the original arms wrapper and the previously accepted AK wrapper. No global arm alignment is applied. Saved points are reference markers only; subsequent fitting must be done with armature bone rotations.",
+  "coordinateConvention": "Three.js/GLTF local bone axes. Root rotations are XYZ Euler degrees; translations use source GLB units; Y up. Bone rotations are local XYZ Euler-degree deltas relative to imported rest quaternions.",
+  "roots": {
+    "arms": {
+      "position": [
+        -0.45,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1
+    },
+    "ak": {
+      "position": [
+        -0.466269,
+        0.304564,
+        -0.23204
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": 0.1
+    }
+  },
+  "bones": {},
+  "landmarks": {
+    "ak_foregrip": {
+      "asset": "ak",
+      "mesh": "Object_4",
+      "assetLocal": {
+        "x": 0.023207,
+        "y": 9.404135,
+        "z": 1.284749
+      },
+      "world": {
+        "x": -0.46859,
+        "y": 1.244977,
+        "z": -0.360515
+      }
+    },
+    "ak_pistol_grip": {
+      "asset": "ak",
+      "mesh": "Object_3",
+      "assetLocal": {
+        "x": -0.136772,
+        "y": 9.229909,
+        "z": -1.442518
+      },
+      "world": {
+        "x": -0.452592,
+        "y": 1.227555,
+        "z": -0.087788
+      }
+    },
+    "left_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {
+        "x": -0.110338,
+        "y": 1.126536,
+        "z": -0.507728
+      },
+      "world": {
+        "x": -0.560338,
+        "y": 1.126536,
+        "z": -0.507728
+      }
+    },
+    "right_palm": {
+      "asset": "arms",
+      "mesh": "Object_8",
+      "assetLocal": {
+        "x": 0.107642,
+        "y": 1.160457,
+        "z": -0.553572
+      },
+      "world": {
+        "x": -0.342358,
+        "y": 1.160457,
+        "z": -0.553572
+      }
+    }
+  },
+  "fittingRules": [
+    "AK wrapper transform is fixed; do not modify it during hand fitting.",
+    "Arms wrapper starts at its original rest transform; do not rotate or scale the entire arm model to force contact.",
+    "Adjust the armature locally: upper arms/forearms, wrists, palms, then finger chains.",
+    "Saved landmarks are manually clicked surface references, not verified anatomical contact centers."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "vast-static-grip-pose/v1",
+  "name": "ASTRA Issue 27 — measured-anchor partial candidate",
+  "status": "PARTIAL — reproducible wrapper calibration and recorded landmark anchors; no articulated grip or verified surface contact is claimed.",
+  "description": "Uses the existing viewer landmark-fit candidate's wrapper transforms and saved landmark coordinates. Bone rotations are empty intentionally: no reviewed target rotations or validated hand-to-weapon contacts are available in this execution. Importing reproduces the recorded baseline, not a completed grip.",
+  "coordinateConvention": "Three.js/GLTF coordinates, Y up. Root rotations are XYZ Euler degrees; translations are in source GLB coordinate units as stored by the viewer and are not interpreted as physical measurements. Bone rotation deltas, if later supplied, are XYZ Euler degrees relative to imported rest quaternions. Quaternion components, if used by a tool, are [x,y,z,w]. No local bone deltas are prescribed here.",
+  "roots": {
+    "arms": {"position": [-0.45, 0, 0], "rotation": [0, 0, 0], "scale": 1},
+    "ak": {"position": [-0.466269, 0.304564, -0.23204], "rotation": [0, 180, 0], "scale": 0.1}
+  },
+  "bones": {},
+  "landmarks": {
+    "ak_foregrip": {"asset": "ak", "mesh": "Object_4", "assetLocal": [0.023207, 9.404135, 1.284749], "world": [-0.46859, 1.244977, -0.360515]},
+    "ak_pistol_grip": {"asset": "ak", "mesh": "Object_3", "assetLocal": [-0.136772, 9.229909, -1.442518], "world": [-0.452592, 1.227555, -0.087788]},
+    "left_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": [-0.110338, 1.126536, -0.507728], "world": [-0.560338, 1.126536, -0.507728]},
+    "right_palm": {"asset": "arms", "mesh": "Object_8", "assetLocal": [0.107642, 1.160457, -0.553572], "world": [-0.342358, 1.160457, -0.553572]}
+  },
+  "landmarkCaveat": "These are existing viewer-recorded reference points, described by the source candidate as manually clicked surface references, not verified anatomical contact centers. Arm/weapon point proximity is not proof of intersection or contact.",
+  "limitations": [
+    "No forearm, wrist, palm, or finger rotations are encoded; the required articulated right-hand pistol-grip and left-hand fore-end grip are not achieved by this file.",
+    "The exact bone hierarchy, side-to-mesh assignment, bone axes and local rotation conventions were not available for independent inspection in this execution; exact bone names and rotations are intentionally not fabricated.",
+    "The recorded landmarks do not define target bone rotations, contact tolerances, or verified surface fit.",
+    "No front/side/first-person browser screenshots or visual comparison against the JPEG were captured and independently reviewed in this execution."
+  ]
+}
