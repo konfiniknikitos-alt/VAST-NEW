@@ -90,11 +90,11 @@ function sampleSurfacePoints(root,{skinnedOnly=false,meshName=null,maxSamples=50
  });
  return points;
 }
-function sampleHandSurfacePointsBySide(root,side,{meshName="Object_8",maxSamples=6000,threshold=.2}={}){
+function sampleHandSurfacePointsBySide(root,side,{meshName="Object_8",maxSamples=6000,threshold=.2,bonePrefix=null}={}){
  const points=[],sideIndices=new Set();
  root.traverse(mesh=>{
   if(!mesh.isSkinnedMesh||!mesh.skeleton||(meshName&&mesh.name!==meshName))return;
-  mesh.skeleton.bones.forEach((bone,index)=>{const match=bone.name.match(/([LR])_\d+$/);if(match?.[1]===side)sideIndices.add(index)});
+  mesh.skeleton.bones.forEach((bone,index)=>{const match=bone.name.match(/([LR])_\d+$/);if(match?.[1]===side&&(!bonePrefix||bone.name.startsWith(bonePrefix)))sideIndices.add(index)});
   if(!sideIndices.size)return;
   const pos=mesh.geometry.getAttribute("position"),idx=mesh.geometry.index,skinIndex=mesh.geometry.getAttribute("skinIndex"),skinWeight=mesh.geometry.getAttribute("skinWeight");
   if(!pos||!skinIndex||!skinWeight)return;
@@ -210,9 +210,14 @@ function measureContactSurfaces(){
  const meshes=[];
  objects.ak.traverse(mesh=>{if(mesh.isMesh){
   const ak=sampleSurfacePoints(mesh,{maxSamples:6000});
-  meshes.push({mesh:mesh.name||"",akSampleCount:ak.length,byHandSide:Object.fromEntries(Object.entries(sides).map(([side,hand])=>[side,{handSampleCount:hand.length,...nearestSurfaceSummary(ak,hand)}]))});
+  const byHandSide=Object.fromEntries(Object.entries(sides).map(([side,hand])=>[side,{handSampleCount:hand.length,...nearestSurfaceSummary(ak,hand)}]));
+  const byFingerSide=Object.fromEntries(["R","L"].map(side=>[side,Object.fromEntries([1,2,3,4,5].map(finger=>{
+   const points=sampleHandSurfacePointsBySide(objects.arms,side,{maxSamples:1200,threshold:.1,bonePrefix:"Finger_"+finger+"_"});
+   return["Finger_"+finger,{handSampleCount:points.length,...nearestSurfaceSummary(ak,points)}];
+  }))]));
+  meshes.push({mesh:mesh.name||"",akSampleCount:ak.length,byHandSide,byFingerSide});
  }});
- return{method:"triangle centroid/edge samples for AK; side-weighted barycentric samples on deformed Object_8; exact nearest-neighbor queries using a 3D k-d tree",handMesh:"Object_8",handSampleCounts:Object.fromEntries(Object.entries(sides).map(([side,points])=>[side,points.length])),akMeshes:meshes,warning:"Approximate sampled-surface distances, not exact continuous triangle-to-triangle distances. Side attribution uses interpolated skin weights; it identifies mesh influence, not anatomical finger labels."};
+ return{method:"triangle centroid/edge samples for AK; side- and finger-chain-weighted barycentric samples on deformed Object_8; exact nearest-neighbor queries using a 3D k-d tree",handMesh:"Object_8",handSampleCounts:Object.fromEntries(Object.entries(sides).map(([side,points])=>[side,points.length])),akMeshes:meshes,warning:"Approximate sampled-surface distances, not exact continuous triangle-to-triangle distances. Finger attribution uses interpolated skin weights for each named finger chain; chain labels are rig names and anatomical identity still requires visual verification."};
 }
 function collectEvidence(){scene.updateMatrixWorld(true);const pose=poseData();return{...pose,capturedAt:new Date().toISOString(),limitations:"Transforms and bounds do not prove contact. No measured landmark/contact fit has been established.",assets:Object.fromEntries(["arms","ak"].map(n=>[n,{source:ASSETS[n],nativeBounds:meta[n].nativeBounds,originalRootTransform:meta[n].originalRootTransform,worldBounds:boundsOf(objects[n]),meshCount:meta[n].meshCount,skinnedMeshCount:meta[n].skinnedMeshCount,vertexCount:meta[n].vertexCount,boneNames:meta[n].boneNames,hierarchy:meta[n].hierarchy,skinInfo:meta[n].skinInfo,skinInfluenceEvidence:skinInfluenceEvidence(objects[n]),meshEvidence:(()=>{const out=[];objects[n].traverse(o=>{if(o.isMesh){o.updateWorldMatrix(true,false);const local=o.geometry?.boundingBox|| (o.geometry?.computeBoundingBox(),o.geometry?.boundingBox);out.push({name:o.name||"",type:o.type,skinned:!!o.isSkinnedMesh,worldBounds:boundsOf(o),geometryBounds:local?{min:vec(local.min),max:vec(local.max),size:vec(local.getSize(new THREE.Vector3())),center:vec(local.getCenter(new THREE.Vector3()))}:null,worldPosition:vec(o.getWorldPosition(new THREE.Vector3())),worldQuaternionXYWZ:o.getWorldQuaternion(new THREE.Quaternion()).toArray().map(fmt)})}});return out})(),animations:meta[n].animations}])),boneAssignments:[...bones.values()].map(e=>({name:e.bone.name,group:groupFor(e.bone),parent:e.bone.parent?.name||null,restLocalPosition:vec(e.bone.position),restLocalQuaternionXYWZ:e.rest.toArray().map(fmt),worldPosition:vec(e.bone.getWorldPosition(new THREE.Vector3())),worldQuaternionXYWZ:e.bone.getWorldQuaternion(new THREE.Quaternion()).toArray().map(fmt),restLocalAxesXYZ:[[1,0,0],[0,1,0],[0,0,1]].map(v=>vec(new THREE.Vector3(...v).applyQuaternion(e.rest))),worldAxesXYZ:[[1,0,0],[0,1,0],[0,0,1]].map(v=>vec(new THREE.Vector3(...v).applyQuaternion(e.bone.getWorldQuaternion(new THREE.Quaternion()))))}))}}
 function updateLandmarkList(){const list=$("#landmark-list");if(!list)return;const labels={ak_foregrip:"AK · цевьё",ak_pistol_grip:"AK · пистолетная рукоятка",left_palm:"Левая ладонь",right_palm:"Правая ладонь"};list.replaceChildren(...Object.entries(labels).map(([key,label])=>{const item=document.createElement("li");const point=landmarks[key];item.textContent=point?label+" — сохранена ("+point.mesh+")":label+" — не отмечена";item.style.color=point?"#8fe0ae":"#aeb8c4";return item}))}
