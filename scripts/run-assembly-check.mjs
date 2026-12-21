@@ -66,7 +66,10 @@ try {
   await page.screenshot({ path: path.join(output, "assembly.png"), fullPage: true });
   await fs.writeFile(path.join(output, "assembly-evidence.json"), JSON.stringify(state.evidence, null, 2) + "\n");
 
-  await page.goto("http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit", { waitUntil: "networkidle", timeout: 90000 });
+  const candidatePreset = JSON.parse(await fs.readFile(path.join(root, "assets/generated/astra-issue-27-static-grip-candidate.json"), "utf8"));
+  if (!candidatePreset?.bones || Object.keys(candidatePreset.bones).length === 0) throw new Error("The static grip candidate preset is missing or has no edited bones.");
+  const candidateUrl = "http://127.0.0.1:4173/viewer/assembly.html?candidate=landmark-fit&pose=" + encodeURIComponent(JSON.stringify(candidatePreset));
+  await page.goto(candidateUrl, { waitUntil: "networkidle", timeout: 90000 });
   await page.waitForFunction(() => window.__VAST_READY__ === true, { timeout: 90000 });
   const candidateState = await page.evaluate(() => ({
     ready: window.__VAST_READY__,
@@ -74,7 +77,12 @@ try {
     evidence: window.__VAST_ASSEMBLY__ || null,
     status: document.querySelector("#status")?.textContent || ""
   }));
-  if (candidateState.error) throw new Error("Landmark-fit candidate failed: " + candidateState.error);
+  if (candidateState.error) throw new Error("Static grip preset failed: " + candidateState.error);
+  const expectedBones = Object.keys(candidatePreset.bones);
+  const appliedBones = Object.keys(candidateState.evidence?.bones || {});
+  if (expectedBones.some(name => !appliedBones.includes(name)) || appliedBones.length !== expectedBones.length) {
+    throw new Error("Browser did not apply the exact saved grip preset. Expected " + JSON.stringify(expectedBones) + "; got " + JSON.stringify(appliedBones));
+  }
 
   // Measure sampled world-space distances between the real AK mesh surfaces and the deformed hand mesh.
   const contactSurfaceEvidence = await page.evaluate(() => window.__VAST_MEASURE_CONTACT__?.() || null);
@@ -91,17 +99,14 @@ try {
   }
   await fs.writeFile(path.join(output, "contact-surface-distance-evidence.json"), JSON.stringify(contactSurfaceEvidence, null, 2) + "\n");
 
-  // Capture an untouched rest-pose baseline before any diagnostic bone edits.
-  if (Object.keys(candidateState.evidence.bones || {}).length !== 0) {
-    throw new Error("Expected an untouched baseline candidate with no edited bone rotations.");
-  }
-  await fs.writeFile(path.join(output, "grip-rest-baseline-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
-  for (const [view, filename] of [["front", "grip-rest-front.png"], ["side", "grip-rest-side.png"], ["first-person", "grip-rest-first-person.png"]]) {
+  // Capture the actual imported static grip preset, not the untouched landmark-fit baseline.
+  await fs.writeFile(path.join(output, "static-grip-candidate-evidence.json"), JSON.stringify(candidateState.evidence, null, 2) + "\n");
+  for (const [view, filename] of [["front", "grip-candidate-front.png"], ["side", "grip-candidate-side.png"], ["first-person", "grip-candidate-first-person.png"]]) {
     await page.locator(`[data-view="${view}"]`).click();
     await page.locator("#stage canvas").screenshot({ path: path.join(output, filename) });
   }
   await page.locator("#frame").click();
-  await page.locator("#stage canvas").screenshot({ path: path.join(output, "grip-rest-framed.png") });
+  await page.locator("#stage canvas").screenshot({ path: path.join(output, "grip-candidate-framed.png") });
   if (!candidateState.evidence?.assets?.arms || !candidateState.evidence?.assets?.ak) {
     throw new Error("Candidate did not load both original GLBs.");
   }
