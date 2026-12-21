@@ -119,8 +119,10 @@ try {
     error: window.__VAST_IK_ERROR__ || null,
     evidence: window.__VAST_ASSEMBLY__ || null
   }));
-  if (ikResult.error || !ikResult.result || !ikResult.evidence || Object.keys(ikResult.evidence.bones || {}).length < 6) {
-    throw new Error("Two-hand IK did not produce local bone rotations: " + JSON.stringify(ikResult));
+  const ikBones = Object.keys(ikResult.evidence?.bones || {});
+  const requiredIkBones = ["Arm_1L_02", "Arm_2L_03", "Arm_1R_021", "Arm_2R_022"];
+  if (ikResult.error || !ikResult.result || !ikResult.evidence || requiredIkBones.some(name => !ikBones.includes(name))) {
+    throw new Error("Two-hand IK did not rotate both upper-arm/forearm chains: " + JSON.stringify(ikResult));
   }
   if (ikResult.result.length !== 2 ||
       ikResult.result.some(item => item.method !== "two-bone-analytic-pole" || !Number.isFinite(item.error) || item.error > 0.015 ||
