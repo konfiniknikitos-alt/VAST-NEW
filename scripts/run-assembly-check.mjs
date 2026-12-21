@@ -122,6 +122,11 @@ try {
   if (ikResult.error || !ikResult.result || !ikResult.evidence || Object.keys(ikResult.evidence.bones || {}).length < 6) {
     throw new Error("Two-hand IK did not produce local bone rotations: " + JSON.stringify(ikResult));
   }
+  if (ikResult.result.length !== 2 ||
+      ikResult.result.some(item => item.method !== "two-bone-analytic-pole" || !Number.isFinite(item.error) || item.error > 0.015 ||
+        !item.segmentLengths || item.segmentLengths.upper <= 0 || item.segmentLengths.forearm <= 0)) {
+    throw new Error("Pole-stable two-bone IK endpoint/segment validation failed: " + JSON.stringify(ikResult.result));
+  }
   await fs.writeFile(path.join(output, "grip-ik-first-pass.json"), JSON.stringify({ result: ikResult.result, pose: ikResult.evidence }, null, 2) + "\\n");
   for (const [view, filename] of [["front", "grip-ik-front.png"], ["side", "grip-ik-side.png"], ["first-person", "grip-ik-first-person.png"]]) {
     await page.locator(`[data-view="${view}"]`).click();
