@@ -24,7 +24,7 @@ async function gh(path, options = {}) {
   if (!response.ok) throw new Error(`GitHub API ${response.status}: ${raw.slice(0, 1200)}`);
   return raw ? JSON.parse(raw) : {};
 }
-const MAX_ROUNDS = 12;
+const MAX_ROUNDS = 20;
 const MAX_TOTAL_TOKENS = 250_000;
 const MAX_COMPLETION_TOKENS = 4_096;
 const MAX_READ_CHARS = 24_000;
@@ -135,7 +135,7 @@ const allowed = (path) =>
   path === "package.json";
 const tools = [
   { type: "function", function: { name: "list_repo_files", description: "List repository paths and sizes.", parameters: { type: "object", properties: { path_prefix: { type: "string" } }, additionalProperties: false } } },
-  { type: "function", function: { name: "read_repo_file", description: "Read a UTF-8 text file. Binary GLB/JPEG/MOV files cannot be read with this tool.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false } } },
+  { type: "function", function: { name: "read_repo_file", description: "Read a UTF-8 text file ONCE (at most twice only for a targeted section). Do not reread files already inspected; proceed to implementation. Binary GLB/JPEG/MOV files cannot be read with this tool.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false } } },
   { type: "function", function: { name: "write_repo_file", description: "Create or update a UTF-8 text file on your isolated branch. Only viewer/, scripts/, docs/, assets/generated/ and package.json are writable. No deletes, workflow changes, secrets, or binary files. Preserve existing source assets.", parameters: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, message: { type: "string" } }, required: ["path", "content", "message"], additionalProperties: false } } }
 ];
 
@@ -148,6 +148,9 @@ async function runTool(name, args) {
   if (name === "read_repo_file") {
     const path = String(args.path || "");
     if (!path || path.startsWith("/") || path.includes("..")) throw new Error("Invalid path.");
+    const count = readCounts.get(path) || 0;
+    if (count >= MAX_READS_PER_PATH) return { path, error: "READ_LIMIT: This file was already inspected twice. Stop reading and implement using the evidence collected." };
+    readCounts.set(path, count + 1);
     const file = await gh(`contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
     if (file.type !== "file" || file.encoding !== "base64") throw new Error("Not a regular text file.");
     const bytes = Buffer.from(file.content, "base64");
@@ -181,9 +184,11 @@ async function runTool(name, args) {
   throw new Error(`Tool not allowed: ${name}`);
 }
 
-const system = `Ты — инженерный агент VAST-NEW. Выполни задачу из GitHub Issue. Ты можешь читать файлы и создавать/обновлять текстовые файлы только в allowlist. Работаешь в отдельной ветке, не в main. Запрещено менять .github/, workflow, секреты, исходные GLB/JPEG/MOV и удалять файлы. Не выдавай бинарные файлы за просмотренные. Перед правками изучи текущую структуру и существующий код, не дублируй функциональность. Сохраняй исходные модели. Реализуй конкретную задачу настолько полно, насколько возможно, добавь документацию/проверяемые тесты, если это уместно. Не выдумывай результаты тестов — CI выполнит их после PR. В конце дай краткий отчёт: изменения, важные решения, ограничения, как проверить.`;
+const system = `Ты — инженерный агент VAST-NEW. Выполни задачу из GitHub Issue. Читай только необходимые файлы; каждый файл можно прочитать максимум два раза. КРИТИЧЕСКИЙ ПРИОРИТЕТ: не трать раунды на повторное чтение, перечисление файлов или расширение диагностики. После максимум 5 раундов изучения начинай писать реализацию. Для Issue #27 первый обязательный deliverable — новый JSON preset в assets/generated/ или docs/ с воспроизводимыми значениями позы, точными именами костей и координатными примечаниями; затем обнови viewer только если это действительно необходимо. Используй фактические данные существующего viewer/rig; не выдумывай измерения, контакты или визуальную проверку. Если нельзя доказать хват, создай честный частичный кандидат и явно отметь ограничения. Ты можешь читать файлы и создавать/обновлять текстовые файлы только в allowlist. Работаешь в отдельной ветке, не в main. Запрещено менять .github/, workflow, секреты, исходные GLB/JPEG/MOV и удалять файлы. Сохраняй исходные модели. Добавь отчёт. В конце кратко перечисли изменения, ограничения и способ проверки.`;
 const messages = [{ role: "system", content: system }, { role: "user", content: TASK }];
 const compactCycles = [];
+const readCounts = new Map();
+const MAX_READS_PER_PATH = 2;
 let finalText = "";
 let completedRounds = 0;
 
