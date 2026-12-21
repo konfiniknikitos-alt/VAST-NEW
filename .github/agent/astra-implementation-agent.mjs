@@ -25,7 +25,9 @@ async function gh(path, options = {}) {
   return raw ? JSON.parse(raw) : {};
 }
 const MAX_ROUNDS = 20;
-const MAX_TOTAL_TOKENS = 250_000;
+const MAX_TOTAL_TOKENS = 100_000;
+const MAX_WRITE_OPERATIONS = 3;
+let writeOperations = 0;
 const MAX_COMPLETION_TOKENS = 4_096;
 const MAX_READ_CHARS = 24_000;
 const MAX_TOOL_RESULT_CHARS = 12_000;
@@ -159,6 +161,7 @@ async function runTool(name, args) {
     return { path, content: text.length > MAX_READ_CHARS ? text.slice(0, MAX_READ_CHARS) + "\\n[TRUNCATED: read a narrower section]" : text, sha: file.sha };
   }
   if (name === "write_repo_file") {
+    if (writeOperations >= MAX_WRITE_OPERATIONS) throw new Error(`IMPLEMENTATION_LIMIT: ${MAX_WRITE_OPERATIONS} write operations reached; stop and report remaining defects.`);
     const path = String(args.path || "");
     if (!allowed(path) || path.includes("..") || path.startsWith(".")) throw new Error("Write path is outside the allowlist.");
     const body = String(args.content ?? "");
@@ -179,12 +182,24 @@ async function runTool(name, args) {
         ...(sha ? { sha } : {})
       })
     });
-    return { path, commit: result.commit?.sha, status: sha ? "updated" : "created" };
+    writeOperations++;
+    return { path, commit: result.commit?.sha, status: sha ? "updated" : "created", write_operations_remaining: MAX_WRITE_OPERATIONS - writeOperations };
   }
   throw new Error(`Tool not allowed: ${name}`);
 }
 
-const system = `Ты — инженерный агент VAST-NEW. Выполни задачу из GitHub Issue. Читай только необходимые файлы; каждый файл можно прочитать максимум два раза. КРИТИЧЕСКИЙ ПРИОРИТЕТ: не трать раунды на повторное чтение, перечисление файлов или расширение диагностики. После максимум 5 раундов изучения начинай писать реализацию. Для Issue #27 первый обязательный deliverable — новый JSON preset в assets/generated/ или docs/ с воспроизводимыми значениями позы, точными именами костей и координатными примечаниями; затем обнови viewer только если это действительно необходимо. Используй фактические данные существующего viewer/rig; не выдумывай измерения, контакты или визуальную проверку. Если нельзя доказать хват, создай честный частичный кандидат и явно отметь ограничения. Ты можешь читать файлы и создавать/обновлять текстовые файлы только в allowlist. Работаешь в отдельной ветке, не в main. Запрещено менять .github/, workflow, секреты, исходные GLB/JPEG/MOV и удалять файлы. Сохраняй исходные модели. Добавь отчёт. В конце кратко перечисли изменения, ограничения и способ проверки.`;
+const system = `Ты — инженерный агент VAST-NEW. Выполни актуальное задание из GitHub Issue #${ISSUE_NUMBER}; текст Issue является единственным источником требований. Не подменяй визуальную проверку успешным CI или созданием JSON.
+
+План работы:
+1. Кратко изучи структуру viewer, существующий preset/rig diagnostics и reference assets. Не делай повторных полных сканирований; каждый файл читай максимум два раза. Не трать раунды на диагностические отчёты без продвижения.
+2. Для Issue #27 используй references/IMG_1563.jpeg как визуальную цель и существующие GLB как исходные модели. Сам runner не умеет читать бинарные GLB/JPEG/MOV через read_repo_file: не утверждай, что видел их содержимое. Используй уже существующие viewer, browser screenshots и diagnostics, если они доступны. Если фактическая визуальная проверка недоступна, прямо отметь это.
+3. Разрешено калибровать wrapper/root transforms только в isolated viewer. Разрешено создавать/обновлять pose preset и необходимую viewer/scripts/docs поддержку. Не меняй исходные GLB/JPEG/MOV, runtime, geometry, bind pose; не добавляй IK, animation, speculative landmarks. Не трактуй L/R в bone names как анатомические стороны без подтверждения.
+4. Стремись к естественному двуручному хвату: ведущая рука на pistol grip/trigger region, поддерживающая рука на fore-end, пальцы обхватывают соответствующие поверхности, руки анатомически непрерывны. Проверяй first-person, front и side виды и closeups. После просмотра делай целевую корректировку, только если видимые данные подтверждают её необходимость.
+5. Не называй preset готовым/идеальным без реальных screenshots, подтверждающих хват. Если rig или доступные инструменты не позволяют выполнить требование, сохрани лучший честно обозначенный частичный результат и назови конкретное ограничение.
+6. Максимум три операции записи файлов за запуск; это жёсткий лимит реализации. Не пытайся обходить его через объединение несвязанных изменений. Общий токенный бюджет жёстко ограничен кодом 100 000 учитываемых токенов; preflight обязан остановить любой запрос, который может превысить бюджет.
+7. Не изменяй .github/, workflow, secrets, исходные бинарные assets и не удаляй файлы. Работай только в выделенной ветке и allowlist. Не сливай PR и не выполняй deploy.
+
+В отчёте укажи: точные изменённые пути и commit SHA, preset path, ссылки на screenshots/artifacts, какие виды реально проверены, результат визуального сравнения, оставшиеся дефекты и неизвестные, число write operations, prompt/completion/total tokens (если доступны). Отделяй подтверждённые факты от предположений.`;
 const messages = [{ role: "system", content: system }, { role: "user", content: TASK }];
 const compactCycles = [];
 const readCounts = new Map();
@@ -203,6 +218,8 @@ async function writeReport(status, detail = "") {
     `- Completion tokens: ${totalCompletionTokens || "not reported by provider"}`,
     `- Accounted/estimated total: ${totalEstimatedTokens}`,
     `- Maximum budget: ${MAX_TOTAL_TOKENS}`,
+    `- Maximum write operations: ${MAX_WRITE_OPERATIONS}`,
+    `- Write operations used: ${writeOperations}`,
     `- Maximum tool rounds: ${MAX_ROUNDS}`,
     "",
     detail ? `## Details\n\n${detail}` : "",
