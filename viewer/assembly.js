@@ -154,8 +154,10 @@ function solveHandTarget(side,targetArray){
  const axis=target.clone().sub(shoulder),distance=axis.length();
  if(distance<1e-5)throw new Error("Invalid "+side+" IK target");
  axis.normalize();
- // Preserve the imported elbow bend plane (pole) instead of letting CCD flip the elbow around the weapon.
- const pole=elbow.clone().sub(shoulder).addScaledVector(axis,-elbow.clone().sub(shoulder).dot(axis));
+ // Keep elbows below the weapon line. The imported rest pose flares both elbows sideways;
+ // preserving that pole reproduces the bad flare even when the wrist target is exact.
+ const pole=new THREE.Vector3(0,-1,0);
+ pole.addScaledVector(axis,-pole.dot(axis));
  if(pole.lengthSq()<1e-8){
   const fallback=new THREE.Vector3(0,0,1);
   pole.copy(fallback.addScaledVector(axis,-fallback.dot(axis)));
