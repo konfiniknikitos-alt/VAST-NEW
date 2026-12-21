@@ -1,8 +1,8 @@
 {
   "schema": "vast-static-grip-pose/v1",
   "name": "ASTRA Issue 27 — evidence-bounded static grip candidate (partial)",
-  "status": "PARTIAL — reproducible rest-pose baseline; no grip/contact pose is claimed or visually verified.",
-  "description": "Best honest candidate from the recorded evidence. Preserves the existing assembly wrapper calibration and imported armature rest pose. The bones object is empty intentionally: available evidence does not contain measured local target rotations or verified surface-contact fits, and inventing Euler values would violate the no-blind-rotations requirement. Import this JSON in the existing assembly viewer to reproduce this baseline; use candidate=landmark-fit when retaining the viewer's locked root calibration.",
+  "status": "PARTIAL — reproducible existing assembly baseline; no articulated grip/contact is claimed or visually verified.",
+  "description": "Preserves the existing assembly wrapper calibration and imported armature rest pose. The bones object is empty intentionally: available evidence does not contain measured local target rotations or verified surface-contact fits, and inventing Euler values would violate the no-blind-rotations requirement. Import this JSON in the existing assembly viewer to reproduce this baseline.",
   "coordinateConvention": "Three.js/GLTF coordinates, Y up. Root rotations are XYZ Euler degrees; root translations retain the existing viewer's source-coordinate convention and have not been interpreted as physical units. Bone local rotation deltas, when present, are XYZ Euler degrees post-multiplied onto imported rest quaternions. Quaternion serialization uses [x,y,z,w]. No bone deltas are prescribed by this partial candidate.",
   "roots": {
     "arms": {"position": [-0.45, 0, 0], "rotation": [0, 0, 0], "scale": 1},
@@ -10,9 +10,9 @@
   },
   "bones": {},
   "identifiedRigChains": {
-    "triggerSideRight": ["Arm_1.R_021", "Arm_2.R_022", "Hand_1.R_023", "Hand_2.R_024", "Finger_1_1R_037"],
-    "supportSideLeft": ["Arm_1.L_02", "Arm_2.L_03", "Hand_1.L_04", "Hand_2.L_05", "Finger_1_1L_017"],
-    "identityNote": "Arm and hand assignments use the recorded source-GLTF hierarchy and side-specific skin-weight analysis, not screen position. Finger_1 is structurally distinct and likely thumb; exact anatomy for Finger_2 through Finger_5 is unverified. Only recorded exact finger names are listed; remaining names and segment IDs are intentionally omitted rather than fabricated."
+    "right": ["Arm_1.R_021", "Arm_2.R_022", "Hand_1.R_023", "Hand_2.R_024", "Finger_1_1R_037"],
+    "left": ["Arm_1.L_02", "Arm_2.L_03", "Hand_1.L_04", "Hand_2.L_05", "Finger_1_1L_017"],
+    "identityNote": "Arm/hand side assignments follow recorded source-GLTF hierarchy and side-specific skin-weight evidence, not screen position. Only the exact finger names recorded in evidence are listed. Remaining finger segment names and anatomy are not established here."
   },
   "limitations": [
     "No articulated grip pose is encoded: hand contact, finger curl and natural elbow alignment remain unverified.",
