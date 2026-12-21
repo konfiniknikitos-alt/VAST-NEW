@@ -134,6 +134,21 @@ try {
     await page.locator(`[data-view="${view}"]`).click();
     await page.locator("#stage canvas").screenshot({ path: path.join(output, filename) });
   }
+  // Measure real sampled hand-to-AK surface distances again AFTER IK has been applied.
+  const postIkContactEvidence = await page.evaluate(() => window.__VAST_MEASURE_CONTACT__?.() || null);
+  if (!postIkContactEvidence ||
+      !["R", "L"].every(side => postIkContactEvidence.handSampleCounts?.[side] > 0) ||
+      !["Object_3", "Object_4"].every(name => {
+        const mesh = postIkContactEvidence.akMeshes.find(item => item.mesh === name);
+        return !!mesh && ["R", "L"].every(side =>
+          mesh.byHandSide?.[side]?.sampleCount === mesh.akSampleCount &&
+          Number.isFinite(mesh.byHandSide?.[side]?.min)
+        );
+      })) {
+    throw new Error("Post-IK per-side sampled AK-to-hand contact diagnostics are incomplete: " + JSON.stringify(postIkContactEvidence));
+  }
+  await fs.writeFile(path.join(output, "grip-ik-contact-surface-distance-evidence.json"), JSON.stringify(postIkContactEvidence, null, 2) + "\\n");
+
   await page.locator("#download-evidence").click();
   if (pageErrors.length) throw new Error("Browser errors after IK fit: " + pageErrors.join(" | "));
 
