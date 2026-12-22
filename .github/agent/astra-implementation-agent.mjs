@@ -70,7 +70,7 @@ async function model(messages, tools) {
   // allowance so a single request cannot overshoot the run budget unnoticed.
   // Base64 image payloads are not billed as ordinary text tokens. Keep the
   // preflight estimate bounded by replacing data URLs with a compact marker.
-  const estimatePayload = JSON.stringify({ messages, tools }).replace(/data:image\\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g, "[IMAGE_PAYLOAD]");
+  const estimatePayload = JSON.stringify({ messages, tools }).replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g, "[IMAGE_PAYLOAD]");
   const estimatedPrompt = Math.ceil(estimatePayload.length / 3) + messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(p => p.type === "image_url").length * 1800 : 0), 0);
   const projectedTotal = totalEstimatedTokens + estimatedPrompt + MAX_COMPLETION_TOKENS;
   if (projectedTotal > MAX_TOTAL_TOKENS) {
