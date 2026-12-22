@@ -68,7 +68,10 @@ function retryDelay(response, attempt) {
 async function model(messages, tools) {
   // Estimate the full next request before sending it. Reserve the maximum response
   // allowance so a single request cannot overshoot the run budget unnoticed.
-  const estimatedPrompt = Math.ceil(JSON.stringify({ messages, tools }).length / 3);
+  // Base64 image payloads are not billed as ordinary text tokens. Keep the
+  // preflight estimate bounded by replacing data URLs with a compact marker.
+  const estimatePayload = JSON.stringify({ messages, tools }).replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g, "[IMAGE_PAYLOAD]");
+  const estimatedPrompt = Math.ceil(estimatePayload.length / 3) + messages.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(p => p.type === "image_url").length * 1800 : 0), 0);
   const projectedTotal = totalEstimatedTokens + estimatedPrompt + MAX_COMPLETION_TOKENS;
   if (projectedTotal > MAX_TOTAL_TOKENS) {
     throw new Error(`Preflight token budget stop: projected ${projectedTotal} > ${MAX_TOTAL_TOKENS}; request was not sent.`);
@@ -137,6 +140,7 @@ const allowed = (path) =>
   path === "package.json";
 const tools = [
   { type: "function", function: { name: "list_repo_files", description: "List repository paths and sizes.", parameters: { type: "object", properties: { path_prefix: { type: "string" } }, additionalProperties: false } } },
+  { type: "function", function: { name: "read_repo_image", description: "Read and visually inspect a repository image (JPEG/PNG/WebP), including screenshots saved in the repository. Returns an image to your vision input, not a textual description. Use for the reference and any committed rendered evidence. Maximum 2 MB.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false } } },
   { type: "function", function: { name: "read_repo_file", description: "Read a UTF-8 text file ONCE (at most twice only for a targeted section). Do not reread files already inspected; proceed to implementation. Binary GLB/JPEG/MOV files cannot be read with this tool.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false } } },
   { type: "function", function: { name: "write_repo_file", description: "Create or update a UTF-8 text file on your isolated branch. Only viewer/, scripts/, docs/, assets/generated/ and package.json are writable. No deletes, workflow changes, secrets, or binary files. Preserve existing source assets.", parameters: { type: "object", properties: { path: { type: "string" }, content: { type: "string" }, message: { type: "string" } }, required: ["path", "content", "message"], additionalProperties: false } } }
 ];
@@ -146,6 +150,17 @@ async function runTool(name, args) {
     const tree = await gh(`git/trees/${branch}?recursive=1`);
     if (tree.truncated) throw new Error("Repository tree response was truncated.");
     return tree.tree.filter(x => x.type === "blob" && x.path.startsWith(args.path_prefix || "")).slice(0, 160).map(x => ({ path: x.path, size: x.size ?? null }));
+  }
+  if (name === "read_repo_image") {
+    const path = String(args.path || "");
+    if (!path || path.startsWith("/") || path.includes("..") || !/\\.(jpe?g|png|webp)$/i.test(path)) throw new Error("Invalid image path or unsupported format.");
+    const file = await gh(`contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
+    if (file.type !== "file" || file.encoding !== "base64") throw new Error("Image is not available as a regular repository file.");
+    const bytes = Buffer.from(file.content, "base64");
+    if (!bytes.length || bytes.length > 2_000_000) throw new Error("Image exceeds the 2 MB vision-input limit.");
+    const ext = path.toLowerCase().split(".").pop();
+    const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+    return { path, __image_url: `data:${mime};base64,${bytes.toString("base64")}`, bytes: bytes.length };
   }
   if (name === "read_repo_file") {
     const path = String(args.path || "");
@@ -188,11 +203,11 @@ async function runTool(name, args) {
   throw new Error(`Tool not allowed: ${name}`);
 }
 
-const system = `Ты — инженерный агент VAST-NEW. Выполни актуальное задание из GitHub Issue #${ISSUE_NUMBER}; текст Issue является единственным источником требований. Не подменяй визуальную проверку успешным CI или созданием JSON.
+const system = `Ты — инженерный агент VAST-NEW. Выполни актуальное задание из GitHub Issue #${ISSUE_NUMBER}; текст Issue является единственным источником требований. Не подменяй визуальную проверку успешным CI или созданием JSON. Входной референс реально прикладывается к vision-capable chat request; если провайдер отвергает image_url, заверши запуск с явной ошибкой, не продолжай слепую реализацию.
 
 План работы:
 1. Кратко изучи структуру viewer, существующий preset/rig diagnostics и reference assets. Не делай повторных полных сканирований; каждый файл читай максимум два раза. Не трать раунды на диагностические отчёты без продвижения.
-2. Для Issue #27 используй references/IMG_1563.jpeg как визуальную цель и существующие GLB как исходные модели. Сам runner не умеет читать бинарные GLB/JPEG/MOV через read_repo_file: не утверждай, что видел их содержимое. Используй уже существующие viewer, browser screenshots и diagnostics, если они доступны. Если фактическая визуальная проверка недоступна, прямо отметь это.
+2. Для Issue #27 runner прикладывает references/IMG_1563.jpeg к первому запросу как реальное vision-изображение. Обязательно осмотри его пиксели. Для дополнительных изображений, сохранённых в репозитории (включая screenshots), вызывай read_repo_image и анализируй полученное изображение визуально. Не утверждай, что видел изображение, если инструмент его не вернул. GLB/MOV остаются недоступными как изображения; используй текстовые diagnostics для rig hierarchy.
 3. Разрешено калибровать wrapper/root transforms только в isolated viewer. Разрешено создавать/обновлять pose preset и необходимую viewer/scripts/docs поддержку. Не меняй исходные GLB/JPEG/MOV, runtime, geometry, bind pose; не добавляй IK, animation, speculative landmarks. Не трактуй L/R в bone names как анатомические стороны без подтверждения.
 4. Стремись к естественному двуручному хвату: ведущая рука на pistol grip/trigger region, поддерживающая рука на fore-end, пальцы обхватывают соответствующие поверхности, руки анатомически непрерывны. Проверяй first-person, front и side виды и closeups. После просмотра делай целевую корректировку, только если видимые данные подтверждают её необходимость.
 5. Не называй preset готовым/идеальным без реальных screenshots, подтверждающих хват. Если rig или доступные инструменты не позволяют выполнить требование, сохрани лучший честно обозначенный частичный результат и назови конкретное ограничение.
@@ -200,7 +215,20 @@ const system = `Ты — инженерный агент VAST-NEW. Выполн�
 7. Не изменяй .github/, workflow, secrets, исходные бинарные assets и не удаляй файлы. Работай только в выделенной ветке и allowlist. Не сливай PR и не выполняй deploy.
 
 В отчёте укажи: точные изменённые пути и commit SHA, preset path, ссылки на screenshots/artifacts, какие виды реально проверены, результат визуального сравнения, оставшиеся дефекты и неизвестные, число write operations, prompt/completion/total tokens (если доступны). Отделяй подтверждённые факты от предположений.`;
-const messages = [{ role: "system", content: system }, { role: "user", content: TASK }];
+// Attach the actual visual target to the first model request. The model must
+// inspect pixels, not infer a pose from the filename or prose alone.
+async function loadVisionImage(path) {
+  const file = await gh(`contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
+  if (file.type !== "file" || file.encoding !== "base64") throw new Error(`Vision reference unavailable: ${path}`);
+  const bytes = Buffer.from(file.content, "base64");
+  if (!bytes.length || bytes.length > 2_000_000) throw new Error(`Vision reference exceeds 2 MB: ${path}`);
+  return `data:image/jpeg;base64,${bytes.toString("base64")}`;
+}
+const referenceImage = ISSUE_NUMBER === 27 ? await loadVisionImage("references/IMG_1563.jpeg") : null;
+const userContent = referenceImage
+  ? [{ type: "text", text: TASK + "\\n\\nThe reference image is attached. Inspect its actual pixels and use it as the visual target. Do not claim to have visually inspected any other image unless you call read_repo_image and receive it." }, { type: "image_url", image_url: { url: referenceImage, detail: "high" } }]
+  : TASK;
+const messages = [{ role: "system", content: system }, { role: "user", content: userContent }];
 const compactCycles = [];
 const readCounts = new Map();
 const MAX_READS_PER_PATH = 2;
@@ -252,7 +280,9 @@ try {
       if (serialized.length > MAX_TOOL_RESULT_CHARS) {
         serialized = serialized.slice(0, MAX_TOOL_RESULT_CHARS) + '" [TRUNCATED_TOOL_RESULT]"';
       }
-      const toolMessage = { role: "tool", tool_call_id: call.id, content: serialized };
+      const toolMessage = result?.__image_url
+        ? { role: "tool", tool_call_id: call.id, content: [{ type: "text", text: JSON.stringify({ path: result.path, bytes: result.bytes, note: "Inspect the attached image visually." }) }, { type: "image_url", image_url: { url: result.__image_url, detail: "high" } }] }
+        : { role: "tool", tool_call_id: call.id, content: serialized };
       messages.push(toolMessage);
       cycle.push(toolMessage);
     }
